@@ -1,28 +1,143 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import PlayerColumn from '../components/PlayerColumn'
 import ScoreInputModal from '../components/ScoreInputModal'
 import { useAuth } from '../auth/AuthContext'
 import {
   CATEGORIES,
+  PLAYABLE_INDICES,
+  FIXED_POINTS,
   isBoardComplete,
-  isStruck,
+  formatCell,
   withTotals,
-  nextCellState,
 } from '../logic/kniffel'
+import { calculateUpperBalance, calculateTotal } from '../logic/calculator'
 import { celebrateKniffel } from '../lib/celebrate'
 import { announceStrike } from '../lib/strike'
 import { openGuide } from '../lib/guide'
-import { calculateTotal } from '../logic/calculator'
+import { showToast } from '../lib/toast'
+import { useArmedCell } from '../lib/useArmedCell'
 import {
   fetchGame,
   subscribeGame,
-  playTurn,
+  recordTurn,
+  deleteLiveScore,
   setStatus,
+  returnToLobby,
+  replayGame,
+  encodeExtremCat,
+  decodeExtremCat,
 } from '../lib/liveGame'
 import { saveGame, toParticipants } from '../storage'
 import { useRatingPreview } from '../lib/useRatingPreview'
 import RatingDelta from '../components/RatingDelta'
 import Spinner from '../components/Spinner'
+
+function refreshTotals(playerScores = {}) {
+  const now = Date.now()
+  return {
+    ...playerScores,
+    6: { value: calculateUpperBalance(playerScores), timestamp: now },
+    14: { value: calculateTotal(playerScores), timestamp: now },
+  }
+}
+
+// Zugangsregeln für Extrem Kniffel Blöcke
+function blockAccess(playerScores = {}, direction) {
+  if (direction === 'free') {
+    return { next: null, editable: new Set(PLAYABLE_INDICES) }
+  }
+  const order =
+    direction === 'up' ? [...PLAYABLE_INDICES].reverse() : PLAYABLE_INDICES
+
+  const pos = order.findIndex((ci) => !playerScores[ci])
+  const editable = new Set()
+  if (pos === -1) {
+    editable.add(order[order.length - 1])
+    return { next: null, editable }
+  }
+  editable.add(order[pos])
+  if (pos > 0) editable.add(order[pos - 1])
+  return { next: order[pos], editable }
+}
+
+function BlockColumn({
+  label,
+  categories,
+  playerScores = {},
+  access,
+  onTap,
+  pIdx,
+  armedIdx = null,
+  canEdit = true,
+}) {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        minWidth: 80,
+        borderLeft: '1px solid var(--sheet-rule)',
+      }}
+    >
+      <div className="sheet-head" style={{ height: 36, fontSize: 11 }}>
+        {label}
+      </div>
+      {categories.map((cat, i) => {
+        const realIdx = categories.indexOf(cat)
+        const entry = playerScores[realIdx]
+        const isAuto = realIdx === 6 || realIdx === 14
+        const isNext = realIdx === access.next
+        const isClickable =
+          canEdit && !isAuto && (access.editable.has(realIdx) || Boolean(entry))
+        const isArmed = realIdx === armedIdx
+
+        return (
+          <div
+            key={i}
+            onClick={isClickable ? () => onTap(pIdx, realIdx) : undefined}
+            style={{
+              position: 'relative',
+              outline: isArmed ? '2px solid var(--armed)' : 'none',
+              outlineOffset: '-3px',
+              flex: 1,
+              minHeight: 40,
+              height: 40,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 13,
+              fontVariantNumeric: 'tabular-nums',
+              color: isNext ? 'var(--sheet-accent)' : 'var(--sheet-ink)',
+              background: isArmed
+                ? 'rgba(255,138,101,0.22)'
+                : isNext
+                  ? 'rgba(var(--primary-rgb),0.14)'
+                  : isAuto
+                    ? 'var(--sheet-sum)'
+                    : 'var(--cell-fill)',
+              borderBottom: '1px solid var(--sheet-rule)',
+              cursor: isClickable ? 'pointer' : 'default',
+              fontWeight: isAuto ? 'bold' : 'normal',
+              opacity: entry ? 1 : isNext ? 1 : 0.3,
+              WebkitTapHighlightColor: 'transparent',
+              boxSizing: 'border-box',
+            }}
+          >
+            {isAuto
+              ? entry
+                ? entry.value
+                : ''
+              : entry
+                ? formatCell(realIdx, entry)
+                : isNext
+                  ? '→'
+                  : ''}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
 
 export default function OnlineGame({ gameId, onExit }) {
   const { profile } = useAuth()
@@ -30,19 +145,16 @@ export default function OnlineGame({ gameId, onExit }) {
   const [game, setGame] = useState(null)
   const [players, setPlayers] = useState([])
   const [scores, setScores] = useState([])
-  const [modal, setModal] = useState(null)
-  // Der vorgemerkte Zug: { cIdx, entry }. Durchgeklickt wird rein lokal, erst
-  // "Zug bestätigen" schickt genau EINEN playTurn() los — die RPC schreibt eine
-  // Zelle einmalig und schaltet den Zug weiter, ein Tap pro Klick würde sie
-  // beim zweiten Mal ablehnen.
-  const [pending, setPending] = useState(null)
-  // Schritte davor, für den Rückgängig-Knopf. Abgeschickte Züge liegen auf dem
-  // Server und lassen sich nicht zurücknehmen — rückgängig geht nur, was noch
-  // lokal vorgemerkt ist.
-  const [pendingHistory, setPendingHistory] = useState([])
+  const [modal, setModal] = useState(null) // { cIdx, block }
   const [error, setError] = useState(null)
   const [saving, setSaving] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
+  const [restarting, setRestarting] = useState(false)
+  const [exitDialog, setExitDialog] = useState(false)
+
+  const { armed, requestEdit, disarm } = useArmedCell()
+  const subRef = useRef(null)
+  const seenEffects = useRef(new Set())
+  const prevScoresMap = useRef(new Map())
 
   const load = useCallback(() => {
     fetchGame(gameId)
@@ -54,127 +166,488 @@ export default function OnlineGame({ gameId, onExit }) {
       .catch((e) => setError(e.message ?? 'Fehler beim Laden.'))
   }, [gameId])
 
+  // Effekte abspielen und optional an den Broadcast-Channel weiterleiten
+  const triggerEffect = useCallback((effect, isLocal = false) => {
+    if (!effect) return
+    const key = `${effect.type}:${effect.profileId || ''}:${effect.cIdx}:${effect.value ?? ''}`
+    if (seenEffects.current.has(key)) return
+    seenEffects.current.add(key)
+    setTimeout(() => seenEffects.current.delete(key), 4000)
+
+    if (effect.type === 'kniffel') {
+      celebrateKniffel({
+        kind: effect.kind || 'upper',
+        face: effect.face ?? null,
+      })
+    } else if (effect.type === 'strike') {
+      announceStrike({
+        cIdx: effect.cIdx,
+        category: effect.category,
+        playerName: effect.playerName,
+      })
+    }
+
+    if (isLocal && subRef.current?.broadcastEffect) {
+      subRef.current.broadcastEffect(effect)
+    }
+  }, [])
+
   useEffect(() => {
     load()
-    const unsubscribe = subscribeGame(gameId, load)
-    return unsubscribe
-  }, [gameId, load])
+    const sub = subscribeGame(gameId, load, (effect) => {
+      triggerEffect(effect, false)
+    })
+    subRef.current = sub
+    return () => sub()
+  }, [gameId, load, triggerEffect])
 
-  // Wechselt der Zug, ist ein noch vorgemerkter Eintrag hinfällig — sonst
-  // stünde er beim nächsten eigenen Zug in der falschen Zelle.
-  useEffect(() => {
-    setPending(null)
-    setPendingHistory([])
-  }, [game?.current_turn])
-
-  // Jede Änderung am vorgemerkten Zug legt den Stand davor auf den Verlauf.
-  function changePending(next) {
-    setPendingHistory((h) => [...h, pending])
-    setPending(next)
-  }
-
-  function handleUndo() {
-    if (!pendingHistory.length) return
-    setPending(pendingHistory[pendingHistory.length - 1])
-    setPendingHistory((h) => h.slice(0, -1))
-  }
-
-  // Zellen nach Spieler gruppieren
-  const scoresByPlayer = {}
-  for (const s of scores) {
-    ;(scoresByPlayer[s.profile_id] ??= {})[s.category_index] = {
-      value: s.value,
-      isKniffel: s.is_kniffel,
-    }
-  }
-
+  const isExtrem = game?.mode === 'extrem'
   const isHost = game && meId === game.host_id
   const playing = game?.status === 'playing'
-  const mySeat = players.find((p) => p.profileId === meId)?.seat
+  const myPlayer = players.find((p) => p.profileId === meId)
+  const mySeat = myPlayer?.seat
   const currentPlayer = players.find((p) => p.seat === game?.current_turn)
   const isMyTurn = playing && mySeat != null && mySeat === game?.current_turn
-  const complete = isBoardComplete(
-    players.map((p) => p.profileId),
-    scoresByPlayer,
-  )
 
-  // Die eigene Spalte zeigt den vorgemerkten Zug schon mit — inklusive SUMME
-  // und TOTAL, damit man sieht, was der Eintrag bringt.
-  function columnScores(profileId) {
-    const own = scoresByPlayer[profileId] || {}
-    if (profileId !== meId || !pending) return withTotals(own)
-    return withTotals({ ...own, [pending.cIdx]: pending.entry })
-  }
-
-  // Sheet-Kategorien (3er/4er/CHNC, Kniffel) merken den Wert nur vor — abgeschickt
-  // wird wie beim Durchklicken erst mit "Zug bestätigen".
-  function handleSave(val, isKniffel, face = null) {
-    changePending({
-      cIdx: modal.cIdx,
-      // fromSheet: dort hat das Sheet eine Streichung schon gemeldet, genau wie
-      // es die Kniffel-Feier schon abgefeuert hat — confirmTurn darf sie nicht
-      // ein zweites Mal zeigen.
-      fromSheet: true,
-      entry: { value: val, timestamp: Date.now(), isKniffel, face },
-    })
-    setModal(null)
-  }
-
-  // Tap auf eine Zelle: feste Punktzahlen klicken durch, der
-  // Rest (auch der obere Teil) öffnet das Sheet. Alles bleibt lokal, bis bestätigt wird.
-  function handleTap(cIdx) {
-    if (!isMyTurn) return
-    if (scoresByPlayer[meId]?.[cIdx]) return // schon abgeschickt
-    const step = nextCellState(cIdx, pending?.cIdx === cIdx ? pending.entry : undefined)
-    if (!step) return
-    if (step.kind === 'sheet') {
-      setModal({ cIdx })
-      return
+  // Scores für Normal-Modus gruppieren
+  const scoresByPlayer = useMemo(() => {
+    const res = {}
+    for (const s of scores) {
+      ;(res[s.profile_id] ??= {})[s.category_index] = {
+        value: s.value,
+        isKniffel: s.is_kniffel,
+      }
     }
-    // Weder Feier noch Streich-Animation hier: der Zug ist nur vorgemerkt und
-    // bis "Zug bestätigen" jederzeit umtippbar. Beides feuert in confirmTurn().
-    changePending(step.kind === 'set' ? { cIdx, entry: step.entry } : null)
-  }
+    return res
+  }, [scores])
 
-  async function confirmTurn() {
-    if (!pending || submitting) return
-    setSubmitting(true)
-    try {
-      await playTurn(
-        gameId,
-        pending.cIdx,
-        pending.entry.value,
-        pending.entry.isKniffel,
-      )
-      // Erst jetzt ist der Zug wirklich passiert — anders als lokal, wo der Tap
-      // ihn schon setzt. Deshalb hier statt in handleTap, und ohne Bedenkzeit:
-      // das Bestätigen IST die Entscheidung.
-      //
-      // fromSheet-Einträge haben ihre Meldung schon im Sheet abgesetzt.
-      if (!pending.fromSheet) {
-        if (pending.entry.isKniffel) {
-          celebrateKniffel({ kind: 'upper', face: pending.entry.face })
-        } else if (isStruck(pending.cIdx, pending.entry)) {
-          announceStrike({
-            cIdx: pending.cIdx,
-            category: CATEGORIES[pending.cIdx],
-            playerName: players.find((p) => p.profileId === meId)?.name,
-          })
+  // Scores für Extrem-Modus gruppieren
+  const extremScores = useMemo(() => {
+    const res = {}
+    for (const p of players) {
+      res[p.profileId] = { topDown: {}, bottomUp: {}, normal: {} }
+    }
+    for (const s of scores) {
+      const { block, cIdx } = decodeExtremCat(s.category_index)
+      if (!res[s.profile_id]) {
+        res[s.profile_id] = { topDown: {}, bottomUp: {}, normal: {} }
+      }
+      res[s.profile_id][block][cIdx] = {
+        value: s.value,
+        isKniffel: s.is_kniffel,
+      }
+    }
+    return res
+  }, [scores, players])
+
+  // Hintergrund-Prüfung: Neu eingetroffene Kniffel / Streichungen von Mitspielern
+  // fangen wir auch dann ab, falls ein Broadcast-Paket verloren ging
+  useEffect(() => {
+    for (const s of scores) {
+      const key = `${s.profile_id}:${s.category_index}`
+      const prev = prevScoresMap.current.get(key)
+      if (!prev && s.profile_id !== meId) {
+        const playerName = players.find((p) => p.profileId === s.profile_id)?.name
+        const cIdx = isExtrem
+          ? decodeExtremCat(s.category_index).cIdx
+          : s.category_index
+        if (s.is_kniffel) {
+          triggerEffect(
+            {
+              type: 'kniffel',
+              kind: cIdx === 12 ? 'category' : 'upper',
+              profileId: s.profile_id,
+              cIdx,
+              value: s.value,
+            },
+            false,
+          )
+        } else if (s.value === 0) {
+          triggerEffect(
+            {
+              type: 'strike',
+              cIdx,
+              category: CATEGORIES[cIdx],
+              playerName,
+              profileId: s.profile_id,
+              value: 0,
+            },
+            false,
+          )
         }
       }
-      setPending(null)
-      setPendingHistory([])
-      load()
-    } catch (e) {
-      setError(e.message ?? 'Zug nicht möglich.')
-    } finally {
-      setSubmitting(false)
+      prevScoresMap.current.set(key, s)
+    }
+  }, [scores, meId, players, isExtrem, triggerEffect])
+
+  function armedFor(pIdx) {
+    if (!armed) return null
+    const [p, c] = armed.split(':')
+    return p === pIdx ? Number(c) : null
+  }
+
+  function armedForExtrem(pIdx, block) {
+    if (!armed) return null
+    const [p, b, c] = armed.split(':')
+    return p === pIdx && b === block ? Number(c) : null
+  }
+
+  function getExtremTotal(profileId) {
+    const s = extremScores[profileId]
+    if (!s) return 0
+    const td = refreshTotals(s.topDown)
+    const bu = refreshTotals(s.bottomUp)
+    const nm = refreshTotals(s.normal)
+    return (td[14]?.value || 0) + (bu[14]?.value || 0) + (nm[14]?.value || 0)
+  }
+
+  // Vollständigkeitsprüfung
+  const isNormalComplete =
+    !isExtrem &&
+    isBoardComplete(
+      players.map((p) => p.profileId),
+      scoresByPlayer,
+    )
+
+  const isExtremComplete =
+    isExtrem &&
+    players.length > 0 &&
+    players.every((p) => {
+      const s = extremScores[p.profileId]
+      if (!s) return false
+      return (
+        PLAYABLE_INDICES.every((ci) => s.topDown[ci] !== undefined) &&
+        PLAYABLE_INDICES.every((ci) => s.bottomUp[ci] !== undefined) &&
+        PLAYABLE_INDICES.every((ci) => s.normal[ci] !== undefined)
+      )
+    })
+
+  const complete = isExtrem ? isExtremComplete : isNormalComplete
+
+  function columnScores(profileId) {
+    const own = scoresByPlayer[profileId] || {}
+    return withTotals(own)
+  }
+
+  // --- Normal-Modus Handlers ---
+  function handleNormalTap(cIdx) {
+    const existing = scoresByPlayer[meId]?.[cIdx]
+    const cellKey = `${meId}:${cIdx}`
+
+    // Bereits gefüllte Zelle -> Korrektur
+    if (existing !== undefined) {
+      if (!requestEdit(cellKey, true)) {
+        showToast({ text: 'Nochmal tippen zum Ändern' })
+        return
+      }
+      disarm()
+      if ([9, 10, 11].includes(cIdx)) {
+        // Feste Kategorie durchklicken
+        handleFixedCategoryTap(cIdx, existing)
+      } else {
+        setModal({ cIdx })
+      }
+      return
+    }
+
+    // Leere Zelle -> Nur wer dran ist
+    if (!isMyTurn) {
+      showToast({ text: `⏳ ${currentPlayer?.name ?? 'Mitspieler'} ist am Zug` })
+      return
+    }
+
+    disarm()
+    if ([9, 10, 11].includes(cIdx)) {
+      handleFixedCategoryTap(cIdx, undefined)
+    } else {
+      setModal({ cIdx })
     }
   }
 
-  // Eine Quelle für das Speichern (Host) UND die Rating-Vorschau, die alle
-  // Beteiligten auf dem Ergebnis-Screen sehen.
+  function handleFixedCategoryTap(cIdx, existing) {
+    const points = FIXED_POINTS[cIdx]
+    const isNew = existing === undefined
+
+    if (isNew) {
+      // 1. Klick: Punkte eintragen
+      recordTurn({
+        gameId,
+        profileId: meId,
+        categoryIndex: cIdx,
+        value: points,
+        isKniffel: false,
+        advanceTurn: true,
+        nextTurn: (mySeat + 1) % players.length,
+      })
+        .then(load)
+        .catch((e) => setError(e.message))
+    } else if (existing.value === points) {
+      // 2. Klick: Streichen (0)
+      triggerEffect(
+        {
+          type: 'strike',
+          cIdx,
+          category: CATEGORIES[cIdx],
+          playerName: myPlayer?.name,
+          profileId: meId,
+          value: 0,
+        },
+        true,
+      )
+      recordTurn({
+        gameId,
+        profileId: meId,
+        categoryIndex: cIdx,
+        value: 0,
+        isKniffel: false,
+        advanceTurn: false,
+      })
+        .then(load)
+        .catch((e) => setError(e.message))
+    } else {
+      // 3. Klick: Löschen
+      deleteLiveScore(gameId, meId, cIdx)
+        .then(load)
+        .catch((e) => setError(e.message))
+    }
+  }
+
+  async function handleNormalSave(val, isKniffel, face = null) {
+    const cIdx = modal.cIdx
+    const isNew = scoresByPlayer[meId]?.[cIdx] === undefined
+    setModal(null)
+
+    if (isKniffel) {
+      triggerEffect(
+        {
+          type: 'kniffel',
+          kind: cIdx === 12 ? 'category' : 'upper',
+          face: face ?? (cIdx <= 5 ? cIdx + 1 : null),
+          cIdx,
+          profileId: meId,
+          value: val,
+        },
+        true,
+      )
+    } else if (val === 0) {
+      triggerEffect(
+        {
+          type: 'strike',
+          cIdx,
+          category: CATEGORIES[cIdx],
+          playerName: myPlayer?.name,
+          profileId: meId,
+          value: 0,
+        },
+        true,
+      )
+    }
+
+    try {
+      await recordTurn({
+        gameId,
+        profileId: meId,
+        categoryIndex: cIdx,
+        value: val,
+        isKniffel,
+        advanceTurn: isNew,
+        nextTurn: (mySeat + 1) % players.length,
+      })
+      load()
+    } catch (e) {
+      setError(e.message ?? 'Zug fehlgeschlagen.')
+    }
+  }
+
+  async function handleNormalDelete() {
+    const cIdx = modal.cIdx
+    setModal(null)
+    try {
+      await deleteLiveScore(gameId, meId, cIdx)
+      load()
+    } catch (e) {
+      setError(e.message ?? 'Löschen fehlgeschlagen.')
+    }
+  }
+
+  // --- Extrem-Modus Handlers ---
+  function handleExtremTap(block, cIdx) {
+    const existing = extremScores[meId]?.[block]?.[cIdx]
+    const cellKey = `${meId}:${block}:${cIdx}`
+
+    // Bereits gefüllte Zelle -> Korrektur
+    if (existing !== undefined) {
+      if (!requestEdit(cellKey, true)) {
+        showToast({ text: 'Nochmal tippen zum Ändern' })
+        return
+      }
+      disarm()
+      if ([9, 10, 11].includes(cIdx)) {
+        handleFixedExtremTap(block, cIdx, existing)
+      } else {
+        setModal({ block, cIdx })
+      }
+      return
+    }
+
+    // Leere Zelle -> Nur wer dran ist
+    if (!isMyTurn) {
+      showToast({ text: `⏳ ${currentPlayer?.name ?? 'Mitspieler'} ist am Zug` })
+      return
+    }
+
+    // Prüfen ob die Zelle nach Block-Regeln an der Reihe ist
+    const dir = block === 'topDown' ? 'down' : block === 'bottomUp' ? 'up' : 'free'
+    const access = blockAccess(extremScores[meId]?.[block], dir)
+    if (!access.editable.has(cIdx)) {
+      showToast({
+        text:
+          block === 'topDown'
+            ? '↓ Von oben nach unten eintragen'
+            : block === 'bottomUp'
+              ? '↑ Von unten nach oben eintragen'
+              : 'Kategorie nicht wählbar',
+      })
+      return
+    }
+
+    disarm()
+    if ([9, 10, 11].includes(cIdx)) {
+      handleFixedExtremTap(block, cIdx, undefined)
+    } else {
+      setModal({ block, cIdx })
+    }
+  }
+
+  function handleFixedExtremTap(block, cIdx, existing) {
+    const points = FIXED_POINTS[cIdx]
+    const catIndex = encodeExtremCat(block, cIdx)
+    const isNew = existing === undefined
+
+    if (isNew) {
+      recordTurn({
+        gameId,
+        profileId: meId,
+        categoryIndex: catIndex,
+        value: points,
+        isKniffel: false,
+        advanceTurn: true,
+        nextTurn: (mySeat + 1) % players.length,
+      })
+        .then(load)
+        .catch((e) => setError(e.message))
+    } else if (existing.value === points) {
+      triggerEffect(
+        {
+          type: 'strike',
+          cIdx,
+          category: CATEGORIES[cIdx],
+          playerName: myPlayer?.name,
+          profileId: meId,
+          value: 0,
+        },
+        true,
+      )
+      recordTurn({
+        gameId,
+        profileId: meId,
+        categoryIndex: catIndex,
+        value: 0,
+        isKniffel: false,
+        advanceTurn: false,
+      })
+        .then(load)
+        .catch((e) => setError(e.message))
+    } else {
+      deleteLiveScore(gameId, meId, catIndex)
+        .then(load)
+        .catch((e) => setError(e.message))
+    }
+  }
+
+  async function handleExtremSave(val, isKniffel, face = null) {
+    const { block, cIdx } = modal
+    const catIndex = encodeExtremCat(block, cIdx)
+    const isNew = extremScores[meId]?.[block]?.[cIdx] === undefined
+    setModal(null)
+
+    if (isKniffel) {
+      triggerEffect(
+        {
+          type: 'kniffel',
+          kind: cIdx === 12 ? 'category' : 'upper',
+          face: face ?? (cIdx <= 5 ? cIdx + 1 : null),
+          cIdx,
+          profileId: meId,
+          value: val,
+        },
+        true,
+      )
+    } else if (val === 0) {
+      triggerEffect(
+        {
+          type: 'strike',
+          cIdx,
+          category: CATEGORIES[cIdx],
+          playerName: myPlayer?.name,
+          profileId: meId,
+          value: 0,
+        },
+        true,
+      )
+    }
+
+    try {
+      await recordTurn({
+        gameId,
+        profileId: meId,
+        categoryIndex: catIndex,
+        value: val,
+        isKniffel,
+        advanceTurn: isNew,
+        nextTurn: (mySeat + 1) % players.length,
+      })
+      load()
+    } catch (e) {
+      setError(e.message ?? 'Zug fehlgeschlagen.')
+    }
+  }
+
+  async function handleExtremDelete() {
+    const { block, cIdx } = modal
+    const catIndex = encodeExtremCat(block, cIdx)
+    setModal(null)
+    try {
+      await deleteLiveScore(gameId, meId, catIndex)
+      load()
+    } catch (e) {
+      setError(e.message ?? 'Löschen fehlgeschlagen.')
+    }
+  }
+
+  // Payload für Speichern & Rating
   function buildGamePayload() {
+    if (isExtrem) {
+      const totals = players.map((p) => getExtremTotal(p.profileId))
+      const max = Math.max(...totals)
+      const kniffelCounts = players.map((p) => {
+        const s = extremScores[p.profileId] || {}
+        return ['topDown', 'bottomUp', 'normal'].reduce(
+          (sum, b) =>
+            sum + Object.values(s[b] || {}).filter((e) => e.isKniffel).length,
+          0,
+        )
+      })
+      return {
+        mode: 'extrem',
+        players: players.map((p) => p.name),
+        identities: players.map((p) => p.profileId),
+        finalScores: totals,
+        isWinners: totals.map((t) => t === max),
+        kniffelCounts,
+      }
+    }
+
     const totals = players.map((p) =>
       calculateTotal(scoresByPlayer[p.profileId] || {}),
     )
@@ -194,7 +667,7 @@ export default function OnlineGame({ gameId, onExit }) {
     }
   }
 
-  // Host wertet aus: Endergebnis in die Statistik schreiben + Status 'done'
+  // Host wertet aus
   async function handleEvaluate() {
     setSaving(true)
     try {
@@ -207,18 +680,35 @@ export default function OnlineGame({ gameId, onExit }) {
     }
   }
 
-  // Vorschau aufs Rating für den Ergebnis-Screen. Der Hook steht vor der Kette
-  // früher Returns — Hooks müssen in jedem Render laufen.
-  //
-  // alreadySaved: anders als in den lokalen Modi ist das Spiel hier schon
-  // geschrieben, wenn dieser Screen erscheint (der Host speichert in
-  // handleEvaluate). Der Hook rechnet es für den Vorher-Stand wieder heraus.
+  // Revanche / Replay: startet dasselbe Spiel sofort neu
+  async function handleReplay() {
+    if (restarting) return
+    setRestarting(true)
+    try {
+      await replayGame(gameId)
+    } catch (e) {
+      setError(e.message ?? 'Neustart fehlgeschlagen.')
+    } finally {
+      setRestarting(false)
+    }
+  }
+
+  // Zurück zur Lobby
+  async function handleReturnToLobby() {
+    if (restarting) return
+    setRestarting(true)
+    try {
+      await returnToLobby(gameId)
+    } catch (e) {
+      setError(e.message ?? 'Rückkehr zur Lobby fehlgeschlagen.')
+    } finally {
+      setRestarting(false)
+    }
+  }
+
   const resultParticipants = useMemo(
-    () =>
-      game?.status === 'done' ? toParticipants(buildGamePayload()) : [],
-    // Absichtlich die EINGABEN von buildGamePayload() als Abhängigkeiten und
-    // nicht die Funktion selbst — die wird bei jedem Render neu angelegt.
-    [game?.status, players, scores],
+    () => (game?.status === 'done' ? toParticipants(buildGamePayload()) : []),
+    [game?.status, players, scores, isExtrem],
   )
   const { rows: ratingRows } = useRatingPreview(resultParticipants, {
     active: game?.status === 'done',
@@ -248,13 +738,13 @@ export default function OnlineGame({ gameId, onExit }) {
 
   // Ergebnis-Screen
   if (game.status === 'done') {
-    // Index mitführen: die Liste wird nach Punkten sortiert, die Rating-Zeilen
-    // liegen aber in der Reihenfolge von players.
     const results = players
       .map((p, pIdx) => ({
         name: p.name,
         pIdx,
-        total: calculateTotal(scoresByPlayer[p.profileId] || {}),
+        total: isExtrem
+          ? getExtremTotal(p.profileId)
+          : calculateTotal(scoresByPlayer[p.profileId] || {}),
       }))
       .sort((a, b) => b.total - a.total)
 
@@ -269,9 +759,10 @@ export default function OnlineGame({ gameId, onExit }) {
           justifyContent: 'center',
           gap: 16,
           padding: 24,
+          overflowY: 'auto',
         }}
       >
-        <div style={{ fontSize: 48 }}>🏆</div>
+        <div style={{ fontSize: 48 }}>{isExtrem ? '🔥' : '🏆'}</div>
         <div
           style={{
             color: 'var(--lilac)',
@@ -294,7 +785,7 @@ export default function OnlineGame({ gameId, onExit }) {
                 i === 0
                   ? '2px solid var(--lilac)'
                   : '1px solid var(--glass-border)',
-              borderRadius: "var(--radius-md)",
+              borderRadius: 'var(--radius-md)',
               padding: '14px 18px',
               display: 'flex',
               flexDirection: 'column',
@@ -313,7 +804,11 @@ export default function OnlineGame({ gameId, onExit }) {
                 {r.name}
               </div>
               <div
-                style={{ color: 'var(--lilac)', fontWeight: 'bold', fontSize: 18 }}
+                style={{
+                  color: 'var(--lilac)',
+                  fontWeight: 'bold',
+                  fontSize: 18,
+                }}
               >
                 {r.total}
               </div>
@@ -323,13 +818,55 @@ export default function OnlineGame({ gameId, onExit }) {
             )}
           </div>
         ))}
-        <button
-          className="btn-primary"
-          style={{ marginTop: 8 }}
-          onClick={onExit}
+
+        {/* Buttons für Replay & Lobby */}
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 10,
+            width: '100%',
+            maxWidth: 340,
+            marginTop: 12,
+          }}
         >
-          Zum Menü →
-        </button>
+          {isHost ? (
+            <>
+              <button
+                className="btn-primary"
+                onClick={handleReplay}
+                disabled={restarting}
+              >
+                {restarting ? <Spinner row label="Starte…" size={16} /> : '🔁 Nochmal spielen'}
+              </button>
+              <button
+                className="btn-outline"
+                onClick={handleReturnToLobby}
+                disabled={restarting}
+              >
+                🌐 Zurück zur Lobby
+              </button>
+            </>
+          ) : (
+            <div
+              style={{
+                color: 'var(--text-faint)',
+                fontSize: 13,
+                textAlign: 'center',
+                padding: '6px 0',
+              }}
+            >
+              ⏳ Warte auf den Host für eine neue Runde…
+            </div>
+          )}
+          <button
+            className="btn-outline"
+            style={{ opacity: 0.8 }}
+            onClick={onExit}
+          >
+            Zum Menü →
+          </button>
+        </div>
       </div>
     )
   }
@@ -338,7 +875,7 @@ export default function OnlineGame({ gameId, onExit }) {
     <div className="app">
       <div className="app-bar" style={{ fontSize: 15 }}>
         <button
-          onClick={onExit}
+          onClick={() => setExitDialog(true)}
           style={{
             background: 'none',
             border: 'none',
@@ -350,10 +887,10 @@ export default function OnlineGame({ gameId, onExit }) {
         >
           ←
         </button>
-        🌐 ONLINE
+        {isExtrem ? '🔥 KNIFFEL EXTREM' : '🌐 KNIFFEL ONLINE'}
         <button
           onClick={openGuide}
-          aria-label='Anleitung'
+          aria-label="Anleitung"
           style={{
             background: 'none',
             border: 'none',
@@ -381,101 +918,149 @@ export default function OnlineGame({ gameId, onExit }) {
             color: isMyTurn ? 'var(--bonus-ok)' : 'var(--lilac)',
           }}
         >
-          {submitting ? (
-            <Spinner row label="Zug wird übertragen…" size={14} />
-          ) : isMyTurn ? (
-            '▶ Du bist dran — wähle eine Kategorie'
-          ) : (
-            `⏳ ${currentPlayer.name} ist dran…`
-          )}
+          {isMyTurn ? '▶ Du bist dran — wähle ein Feld' : `⏳ ${currentPlayer.name} ist dran…`}
         </div>
       )}
 
       <div className="game-area">
+        {/* Kategorien-Spalte */}
         <div className="categories-column">
-          <div className="cat-header">KAT</div>
-          {CATEGORIES.map((cat, i) => (
-            <div key={i} className="cat-cell">
-              {cat}
-            </div>
-          ))}
+          {isExtrem ? (
+            <>
+              <div
+                style={{
+                  height: 36,
+                  flexShrink: 0,
+                  border: '1px solid var(--sheet-rule)',
+                  borderBottom: 'none',
+                }}
+              />
+              <div
+                style={{
+                  height: 36,
+                  flexShrink: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  border: '1px solid var(--sheet-rule)',
+                  color: 'var(--sheet-ink-dim)',
+                  fontSize: 13,
+                  letterSpacing: 0.5,
+                }}
+              >
+                KAT
+              </div>
+              {CATEGORIES.map((cat, i) => (
+                <div key={i} className="cat-cell" style={{ flex: 'none' }}>
+                  {cat}
+                </div>
+              ))}
+            </>
+          ) : (
+            <>
+              <div className="cat-header">KAT</div>
+              {CATEGORIES.map((cat, i) => (
+                <div key={i} className="cat-cell">
+                  {cat}
+                </div>
+              ))}
+            </>
+          )}
         </div>
 
+        {/* Spieler-Spalten */}
         <div className="players-area">
-          {players.map((p) => (
-            <PlayerColumn
-              key={p.profileId}
-              pIdx={p.profileId}
-              name={p.profileId === meId ? `${p.name} (du)` : p.name}
-              categories={CATEGORIES}
-              playerScores={columnScores(p.profileId)}
-              canEdit={isMyTurn && p.profileId === meId}
-              pendingCIdx={p.profileId === meId ? (pending?.cIdx ?? null) : null}
-              onTap={(_, cIdx) => handleTap(cIdx)}
-            />
-          ))}
+          {isExtrem
+            ? players.map((p) => {
+                const s = extremScores[p.profileId] || {
+                  topDown: {},
+                  bottomUp: {},
+                  normal: {},
+                }
+                const accessTD = blockAccess(s.topDown, 'down')
+                const accessBU = blockAccess(s.bottomUp, 'up')
+                const accessFree = blockAccess(s.normal, 'free')
+                const isMe = p.profileId === meId
+
+                return (
+                  <div
+                    key={p.profileId}
+                    style={{ display: 'flex', flexDirection: 'column' }}
+                  >
+                    <div
+                      className="sheet-head"
+                      style={{ height: 36, fontSize: 12 }}
+                    >
+                      {isMe ? `${p.name} (du)` : p.name} · {getExtremTotal(p.profileId)}
+                    </div>
+                    <div style={{ display: 'flex' }}>
+                      <BlockColumn
+                        label="↓"
+                        pIdx={p.profileId}
+                        categories={CATEGORIES}
+                        playerScores={refreshTotals(s.topDown)}
+                        access={accessTD}
+                        onTap={(_, c) => handleExtremTap('topDown', c)}
+                        armedIdx={isMe ? armedForExtrem(p.profileId, 'topDown') : null}
+                        canEdit={isMe}
+                      />
+                      <BlockColumn
+                        label="↑"
+                        pIdx={p.profileId}
+                        categories={CATEGORIES}
+                        playerScores={refreshTotals(s.bottomUp)}
+                        access={accessBU}
+                        onTap={(_, c) => handleExtremTap('bottomUp', c)}
+                        armedIdx={isMe ? armedForExtrem(p.profileId, 'bottomUp') : null}
+                        canEdit={isMe}
+                      />
+                      <BlockColumn
+                        label="~"
+                        pIdx={p.profileId}
+                        categories={CATEGORIES}
+                        playerScores={refreshTotals(s.normal)}
+                        access={accessFree}
+                        onTap={(_, c) => handleExtremTap('normal', c)}
+                        armedIdx={isMe ? armedForExtrem(p.profileId, 'normal') : null}
+                        canEdit={isMe}
+                      />
+                    </div>
+                  </div>
+                )
+              })
+            : players.map((p) => (
+                <PlayerColumn
+                  key={p.profileId}
+                  pIdx={p.profileId}
+                  name={p.profileId === meId ? `${p.name} (du)` : p.name}
+                  categories={CATEGORIES}
+                  playerScores={columnScores(p.profileId)}
+                  canEdit={p.profileId === meId}
+                  armedCIdx={p.profileId === meId ? armedFor(p.profileId) : null}
+                  onTap={(_, cIdx) => handleNormalTap(cIdx)}
+                />
+              ))}
         </div>
       </div>
 
+      {/* Footer: kein Bestätigen-Button mehr nötig */}
       <div className="footer">
-        {/* Solange ein Zug vorgemerkt ist, hat er Vorrang — er ist das
-            Einzige, was gerade zu tun ist. */}
-        {pending ? (
-          <>
-            <button
-              className="btn-danger"
-              onClick={() => {
-                setPending(null)
-                setPendingHistory([])
-              }}
-              disabled={submitting}
-            >
-              Verwerfen
-            </button>
-            <button
-              className="btn-undo"
-              onClick={handleUndo}
-              disabled={submitting || !pendingHistory.length}
-              aria-label="Letzten Schritt rückgängig machen"
-            >
-              ↶
-            </button>
-            <button
-              className="btn-primary"
-              onClick={confirmTurn}
-              disabled={submitting}
-            >
-              {submitting ? (
-                <Spinner row label="Sende…" size={16} />
-              ) : (
-                'ZUG BESTÄTIGEN ✓'
-              )}
-            </button>
-          </>
-        ) : (
-          <>
-            <div style={{ color: 'var(--text-faint)', fontSize: 12 }}>
-              {isHost
-                ? complete
-                  ? 'Alle fertig — auswerten!'
-                  : 'Reihum eintragen…'
-                : 'Der Host wertet am Ende aus.'}
-            </div>
-            {isHost && (
-              <button
-                className="btn-primary"
-                onClick={handleEvaluate}
-                disabled={saving}
-                style={{ opacity: complete ? 1 : 0.6 }}
-              >
-                {saving ? (
-                  <Spinner row label="Speichere…" size={16} />
-                ) : (
-                  'AUSWERTEN →'
-                )}
-              </button>
-            )}
-          </>
+        <div style={{ color: 'var(--text-faint)', fontSize: 12 }}>
+          {complete
+            ? 'Alle fertig — jetzt auswerten!'
+            : isHost
+              ? 'Reihum eintragen… Tippe auf dein Feld zum Ändern.'
+              : 'Tippe auf dein Feld zum Ändern.'}
+        </div>
+        {isHost && (
+          <button
+            className="btn-primary"
+            onClick={handleEvaluate}
+            disabled={saving}
+            style={{ opacity: complete ? 1 : 0.7 }}
+          >
+            {saving ? <Spinner row label="Speichere…" size={16} /> : 'AUSWERTEN →'}
+          </button>
         )}
       </div>
 
@@ -495,17 +1080,75 @@ export default function OnlineGame({ gameId, onExit }) {
         </div>
       )}
 
-      {modal && (
+      {/* Modal für Normal-Modus */}
+      {modal && !isExtrem && (
         <ScoreInputModal
           pIdx={meId}
           cIdx={modal.cIdx}
           categories={CATEGORIES}
-          playerName={players.find((p) => p.profileId === meId)?.name}
-          entry={pending?.cIdx === modal.cIdx ? pending.entry : undefined}
+          playerName={myPlayer?.name}
+          entry={scoresByPlayer[meId]?.[modal.cIdx]}
           onClose={() => setModal(null)}
-          onSave={handleSave}
-          onDelete={() => setModal(null)}
+          onSave={handleNormalSave}
+          onDelete={handleNormalDelete}
         />
+      )}
+
+      {/* Modal für Extrem-Modus */}
+      {modal && isExtrem && (
+        <ScoreInputModal
+          pIdx={meId}
+          cIdx={modal.cIdx}
+          categories={CATEGORIES}
+          playerName={myPlayer?.name}
+          entry={extremScores[meId]?.[modal.block]?.[modal.cIdx]}
+          onClose={() => setModal(null)}
+          onSave={handleExtremSave}
+          onDelete={handleExtremDelete}
+        />
+      )}
+
+      {/* Verlassen / Lobby Dialog */}
+      {exitDialog && (
+        <div
+          className="dialog-overlay"
+          onClick={(e) => e.target === e.currentTarget && setExitDialog(false)}
+        >
+          <div className="dialog">
+            <div className="dialog-title">Spiel verlassen?</div>
+            <div style={{ color: 'var(--text-dim)', fontSize: 14 }}>
+              Möchtest du das aktuelle Online-Spiel verlassen?
+            </div>
+            <div className="dialog-actions">
+              <button
+                className="btn-outline"
+                onClick={() => setExitDialog(false)}
+              >
+                Weiterspielen
+              </button>
+              {isHost && (
+                <button
+                  className="btn-outline"
+                  onClick={() => {
+                    setExitDialog(false)
+                    handleReturnToLobby()
+                  }}
+                >
+                  🌐 Zurück zur Lobby
+                </button>
+              )}
+              <button
+                className="btn-danger"
+                onClick={() => {
+                  setExitDialog(false)
+                  onExit()
+                }}
+              >
+                Verlassen
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

@@ -13,6 +13,7 @@ import {
   startGame,
   reorderPlayers,
   leaveGame,
+  setGameMode,
 } from '../lib/liveGame'
 
 export default function OnlineLobby({ onBack }) {
@@ -20,6 +21,7 @@ export default function OnlineLobby({ onBack }) {
   const [gameId, setGameId] = useState(null)
   const [joinCode, setJoinCode] = useState(null) // Anzeige beim Host
   const [snap, setSnap] = useState(null) // { game, players, scores }
+  const [selectedMode, setSelectedMode] = useState('normal') // 'normal' | 'extrem'
   const [codeInput, setCodeInput] = useState('')
   const [scanning, setScanning] = useState(false)
   const [qrSrc, setQrSrc] = useState(null)
@@ -53,7 +55,7 @@ export default function OnlineLobby({ onBack }) {
     setBusyLabel('Spiel wird erstellt…')
     setError(null)
     try {
-      const { id, join_code } = await createGame('normal')
+      const { id, join_code } = await createGame(selectedMode)
       setJoinCode(join_code)
       setGameId(id)
     } catch (e) {
@@ -173,6 +175,49 @@ export default function OnlineLobby({ onBack }) {
           🌐 LOBBY
         </div>
 
+        {/* Spielmodus Anzeige & Umschalter */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            background: 'var(--card-bg)',
+            borderRadius: 'var(--radius-sm)',
+            padding: '6px 14px',
+            border: '1px solid var(--card-border)',
+          }}
+        >
+          <span style={{ fontSize: 13, color: 'var(--text-dim)' }}>Modus:</span>
+          {isHost ? (
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button
+                className={snap.game.mode === 'normal' ? 'btn-primary' : 'btn-outline'}
+                style={{ padding: '4px 10px', fontSize: 12, borderRadius: 'var(--radius-sm)' }}
+                onClick={() => setGameMode(gameId, 'normal').catch((e) => setError(e.message))}
+              >
+                🎲 Normal
+              </button>
+              <button
+                className={snap.game.mode === 'extrem' ? 'btn-primary' : 'btn-outline'}
+                style={{ padding: '4px 10px', fontSize: 12, borderRadius: 'var(--radius-sm)' }}
+                onClick={() => setGameMode(gameId, 'extrem').catch((e) => setError(e.message))}
+              >
+                🔥 Extrem
+              </button>
+            </div>
+          ) : (
+            <span
+              style={{
+                fontWeight: 'bold',
+                color: snap.game.mode === 'extrem' ? 'var(--accent-orange)' : 'var(--lilac)',
+                fontSize: 13,
+              }}
+            >
+              {snap.game.mode === 'extrem' ? '🔥 Kniffel Extrem' : '🎲 Kniffel Normal'}
+            </span>
+          )}
+        </div>
+
         {isHost && joinCode && (
           <div
             style={{
@@ -281,13 +326,33 @@ export default function OnlineLobby({ onBack }) {
         Jeder würfelt bei sich mit echten Würfeln — die Tabelle seht ihr live.
       </div>
 
+      {/* Modus-Auswahl vor Erstellung */}
+      <div style={{ display: 'flex', gap: 8, width: '100%', maxWidth: 320 }}>
+        <button
+          type="button"
+          className={selectedMode === 'normal' ? 'btn-primary' : 'btn-outline'}
+          style={{ flex: 1, padding: '10px 0', fontSize: 13, fontWeight: 'bold' }}
+          onClick={() => setSelectedMode('normal')}
+        >
+          🎲 Normal
+        </button>
+        <button
+          type="button"
+          className={selectedMode === 'extrem' ? 'btn-primary' : 'btn-outline'}
+          style={{ flex: 1, padding: '10px 0', fontSize: 13, fontWeight: 'bold' }}
+          onClick={() => setSelectedMode('extrem')}
+        >
+          🔥 Extrem
+        </button>
+      </div>
+
       <button
         className="btn-primary"
         style={{ width: '100%', maxWidth: 320 }}
         onClick={handleCreate}
         disabled={busy}
       >
-        Neues Spiel erstellen
+        {selectedMode === 'extrem' ? 'Neues Extrem-Spiel erstellen' : 'Neues Spiel erstellen'}
       </button>
 
       <div style={{ color: 'var(--text-faint)', fontSize: 12 }}>

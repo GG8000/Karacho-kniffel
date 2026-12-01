@@ -4,6 +4,11 @@ import { supabase, isSupabaseConfigured } from '../lib/supabase'
 const AuthCtx = createContext(null)
 const GUEST_KEY = 'kniffel-guest-mode'
 
+// '*' statt einer festen Spaltenliste: rated/rating_since kommen erst mit
+// sql/global_rating.sql dazu. Eine feste Liste mit rated würde vorher JEDES
+// Profil-Laden scheitern lassen.
+const PROFILE_COLUMNS = '*'
+
 export function useAuth() {
   return useContext(AuthCtx)
 }
@@ -49,7 +54,7 @@ export function AuthProvider({ children }) {
     ;(async () => {
       const { data } = await supabase
         .from('profiles')
-        .select('id, display_name, handle')
+        .select(PROFILE_COLUMNS)
         .eq('id', user.id)
         .maybeSingle()
       if (cancelled) return
@@ -67,7 +72,7 @@ export function AuthProvider({ children }) {
           display_name: base,
           handle: `${base}-${user.id.slice(0, 4)}`,
         })
-        .select('id, display_name, handle')
+        .select(PROFILE_COLUMNS)
         .single()
       if (!cancelled) setProfile(created ?? null)
     })()
@@ -100,7 +105,23 @@ export function AuthProvider({ children }) {
       .from('profiles')
       .update({ display_name: name.trim() })
       .eq('id', uid)
-      .select('id, display_name, handle')
+      .select(PROFILE_COLUMNS)
+      .single()
+    if (error) throw error
+    setProfile(data)
+  }
+
+  // "Punkte sammeln" an/aus. Jedes Umschalten setzt das globale Rating auf
+  // 1000 zurück — das erzwingt ein Trigger in der Datenbank
+  // (sql/global_rating.sql), nicht die App.
+  async function setRated(on) {
+    const uid = session?.user?.id
+    if (!uid) return
+    const { data, error } = await supabase
+      .from('profiles')
+      .update({ rated: on })
+      .eq('id', uid)
+      .select(PROFILE_COLUMNS)
       .single()
     if (error) throw error
     setProfile(data)
@@ -128,6 +149,7 @@ export function AuthProvider({ children }) {
       signInWithGoogle,
       signOut,
       updateDisplayName,
+      setRated,
       continueAsGuest,
       exitGuest,
     }),

@@ -34,6 +34,7 @@ import {
   mergePlayer,
 } from '../lib/statRules'
 import Spinner from '../components/Spinner'
+import { fetchGlobalRatings } from '../lib/globalRating'
 import { t, tn, locale } from '../i18n'
 
 const MEDALS = ['🥇', '🥈', '🥉']
@@ -81,6 +82,10 @@ export default function Statistics({ onBack }) {
   // anderen dazugekommen sind, ohne die Statistik neu öffnen zu müssen.
   const [sync, setSync] = useState({ loggedIn: false, pending: 0, error: null })
   const [syncing, setSyncing] = useState(false)
+  // Globales Rating (lib/globalRating.js) der gewählten Wertung: Map key ->
+  // { rating, games, name }, oder null — dann gilt wie früher das lokal
+  // gerechnete Rating (nicht angemeldet, offline ohne gemerkten Stand).
+  const [globalRatings, setGlobalRatings] = useState(null)
   // Stichtag (sql/stats_since.sql): ältere Spiele zählen nicht mehr. 0 = alle.
   const [statsSince, setStatsSince] = useState(0)
   const [reloadTick, setReloadTick] = useState(0)
@@ -112,6 +117,20 @@ export default function Statistics({ onBack }) {
   }, [reloadTick])
 
   useEffect(() => {
+    let cancelled = false
+    fetchGlobalRatings(statMode)
+      .then((g) => {
+        if (!cancelled) setGlobalRatings(g)
+      })
+      .catch(() => {
+        if (!cancelled) setGlobalRatings(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [statMode, reloadTick])
+
+  useEffect(() => {
     const bump = () => setReloadTick((t) => t + 1)
     const onVisible = () => document.visibilityState === 'visible' && bump()
     document.addEventListener('visibilitychange', onVisible)
@@ -141,7 +160,17 @@ export default function Statistics({ onBack }) {
     () => gamesOfStatMode(allGames, 'extrem').length > 0,
     [allGames],
   )
-  const stats = useMemo(() => computeStats(games), [games])
+  // Mit globalem Rating ersetzt es das lokal gerechnete; wer dort fehlt (Gast,
+  // sammelt keine Punkte), hat kein Rating (null).
+  const stats = useMemo(() => {
+    const local = computeStats(games)
+    if (!globalRatings) return local
+    for (const s of Object.values(local)) {
+      const g = globalRatings.get(s.id)
+      s.rating = g ? Math.round(g.rating) : null
+    }
+    return local
+  }, [games, globalRatings])
   const catStats = useMemo(() => computeCategoryStats(games), [games])
   const orderStats = useMemo(() => computeOrderStats(games), [games])
   const faceStats = useMemo(() => computeKniffelFaces(games), [games])
@@ -196,7 +225,24 @@ export default function Statistics({ onBack }) {
 
   const players = Object.values(stats)
   const selectedPlayer = selected ? stats[selected] : null
-  const ranked = [...players].sort((a, b) => b.rating - a.rating)
+  // Rangliste: global alle Accounts, die Punkte sammeln und schon gewertet
+  // gespielt haben — auch die, gegen die man selbst nie gespielt hat. Ohne
+  // globales Rating wie früher alle Spieler aus der eigenen Historie.
+  const ranked = globalRatings
+    ? [...globalRatings.entries()]
+        .filter(([key, g]) => g.games > 0 && !rules.hidden.includes(key))
+        .map(([key, g]) => ({
+          id: key,
+          name: stats[key]?.name ?? g.name ?? '?',
+          isAccount: true,
+          rating: Math.round(g.rating),
+          ratedGames: g.games,
+          local: stats[key] ?? null,
+        }))
+        .sort((a, b) => b.rating - a.rating)
+    : [...players]
+        .sort((a, b) => b.rating - a.rating)
+        .map((p) => ({ ...p, local: p }))
 
   // Das eigene Konto gewinnt, sonst die gemerkte Auswahl, sonst der Spieler mit
   // den meisten Spielen — besser ein plausibler Vorschlag als ein leerer Kasten.
@@ -436,7 +482,9 @@ export default function Statistics({ onBack }) {
           </div>
         )}
 
-        {players.length === 0 && tab !== 'month' && tab !== 'cities' && (
+        {(tab === 'leaderboard' ? ranked.length === 0 && players.length === 0 : players.length === 0) &&
+          tab !== 'month' &&
+          tab !== 'cities' && (
           <div
             style={{
               color: 'var(--text-faint)',
@@ -476,7 +524,7 @@ export default function Statistics({ onBack }) {
                 <div
                   style={{ color: 'var(--lilac)', fontWeight: 'bold', fontSize: 22 }}
                 >
-                  {selectedPlayer.rating}
+                  {selectedPlayer.rating ?? '–'}
                 </div>
                 <div style={{ color: 'var(--text-faint)', fontSize: 10 }}>
                   RATING
@@ -642,16 +690,18 @@ export default function Statistics({ onBack }) {
               </div>
             )}
 
-            {players.length > 0 && (
+            {ranked.length > 0 && (
               <div style={{ color: 'var(--text-faint)', fontSize: 12 }}>
-                {t('Rating aus euren gemeinsamen Spielen')}{' '}
+                {globalRatings
+                  ? t('Globales Rating aller Accounts, die Punkte sammeln. Gäste haben kein Rating.')
+                  : t('Rating aus euren gemeinsamen Spielen')}{' '}
                 {isLoggedIn ? `· ☁ = ${t('Account')}` : ''}
               </div>
             )}
             {ranked.map((p, i) => (
               <button
                 key={p.id}
-                onClick={() => setSelected(p.id)}
+                onClick={p.local ? () => setSelected(p.id) : undefined}
                 style={{
                   background:
                     i === 0 ? 'rgba(var(--primary-rgb),0.28)' : 'rgba(var(--primary-rgb),0.12)',
@@ -662,7 +712,7 @@ export default function Statistics({ onBack }) {
                   borderRadius: 'var(--radius-md)',
                   padding: '12px 14px',
                   color: 'white',
-                  cursor: 'pointer',
+                  cursor: p.local ? 'pointer' : 'default',
                   display: 'flex',
                   alignItems: 'center',
                   gap: 12,
@@ -690,8 +740,14 @@ export default function Statistics({ onBack }) {
                       marginTop: 2,
                     }}
                   >
-                    {t('{g} Sp · {w} S', { g: p.gamesPlayed, w: p.wins })} ·{' '}
-                    {Math.round(p.winRate * 100)}% · {t('Ø')} {p.avgScore}
+                    {p.local ? (
+                      <>
+                        {t('{g} Sp · {w} S', { g: p.local.gamesPlayed, w: p.local.wins })} ·{' '}
+                        {Math.round(p.local.winRate * 100)}% · {t('Ø')} {p.local.avgScore}
+                      </>
+                    ) : (
+                      tn(p.ratedGames, '1 gewertetes Spiel', '{n} gewertete Spiele')
+                    )}
                   </div>
                 </div>
                 <div

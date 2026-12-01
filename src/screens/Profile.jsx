@@ -12,6 +12,7 @@ import {
   browserOptOut,
   forgetDevice,
 } from '../lib/geoSession'
+import { invalidateGlobalRatings } from '../lib/globalRating'
 import { t } from '../i18n'
 import LanguageSwitch from '../components/LanguageSwitch'
 
@@ -22,6 +23,7 @@ export default function Profile({ onBack }) {
     signInWithGoogle,
     signOut,
     updateDisplayName,
+    setRated,
   } = useAuth()
 
   const [name, setName] = useState(profile?.display_name ?? '')
@@ -36,6 +38,25 @@ export default function Profile({ onBack }) {
   const [geoOn, setGeoOn] = useState(() => !isOptedOut())
   const showTotals = useShowTotals()
   const [forgetDialog, setForgetDialog] = useState(false)
+  // "Punkte sammeln" ausschalten fragt nach — es setzt das Rating auf 1000.
+  const [unrateDialog, setUnrateDialog] = useState(false)
+  const [ratedBusy, setRatedBusy] = useState(false)
+  // Die Spalte gibt es erst mit sql/global_rating.sql — vorher kein Schalter.
+  const hasRatedSetting = isLoggedIn && profile && 'rated' in profile
+
+  async function changeRated(on) {
+    setRatedBusy(true)
+    setError(null)
+    try {
+      await setRated(on)
+      invalidateGlobalRatings()
+      setUnrateDialog(false)
+    } catch (e) {
+      setError(e?.message ?? t('Einstellung konnte nicht gespeichert werden.'))
+    } finally {
+      setRatedBusy(false)
+    }
+  }
   const [forgetting, setForgetting] = useState(false)
   const [forgotten, setForgotten] = useState(false)
 
@@ -497,6 +518,35 @@ export default function Profile({ onBack }) {
               ? t('SUMME und TOTAL laufen während des Spiels im Block mit.')
               : t('Ausgeschaltete Zeilen fehlen im Block — die Punkte gibt es erst in der Auswertung. Gilt für dieses Gerät, auch online.')}
           </div>
+
+          {hasRatedSetting && (
+            <>
+              <div style={{ height: 12 }} />
+              <TotalsSwitch
+                label={t('Punkte sammeln (Rating)')}
+                on={profile.rated !== false}
+                onToggle={() =>
+                  ratedBusy
+                    ? null
+                    : profile.rated !== false
+                      ? setUnrateDialog(true)
+                      : changeRated(true)
+                }
+              />
+              <div
+                style={{
+                  color: 'var(--text-faint)',
+                  fontSize: 12,
+                  lineHeight: 1.5,
+                  marginTop: 2,
+                }}
+              >
+                {profile.rated !== false
+                  ? t('Du stehst in der globalen Rangliste. Ausschalten setzt dein Rating auf 1000 zurück.')
+                  : t('Du sammelst keine Punkte und stehst nicht in der Rangliste. Einschalten startet bei 1000.')}
+              </div>
+            </>
+          )}
         </div>
 
         {/* Datenschutz — bewusst außerhalb des isLoggedIn-Zweigs: gezählt wird
@@ -602,6 +652,33 @@ export default function Profile({ onBack }) {
             {forgotten ? t('✓ Gelöscht') : t('Daten dieses Geräts löschen')}
           </button>
         </div>
+
+        {unrateDialog && (
+          <div className="dialog-overlay">
+            <div className="dialog">
+              <div className="dialog-title">{t('Keine Punkte mehr sammeln?')}</div>
+              <div style={{ color: 'var(--text-dim)', fontSize: 14 }}>
+                {t('Dein Rating wird auf 1000 zurückgesetzt und du verschwindest aus der globalen Rangliste. Spiele gegen dich zählen für niemanden. Schaltest du es wieder ein, startest du neu bei 1000.')}
+              </div>
+              <div className="dialog-actions">
+                <button
+                  className="btn-outline"
+                  onClick={() => setUnrateDialog(false)}
+                  disabled={ratedBusy}
+                >
+                  {t('Abbrechen')}
+                </button>
+                <button
+                  className="btn-danger"
+                  onClick={() => changeRated(false)}
+                  disabled={ratedBusy}
+                >
+                  {ratedBusy ? <Spinner row size={16} /> : t('Ausschalten')}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {forgetDialog && (
           <div className="dialog-overlay">

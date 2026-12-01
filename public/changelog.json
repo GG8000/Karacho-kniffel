@@ -1,5 +1,16 @@
 [
   {
+    "date": "2026-12-01T23:13:00+01:00",
+    "items": [
+      "Das Rating ist jetzt global: Es wird zentral berechnet und ist auf jedem Gerät für alle gleich. Die Rangliste zeigt alle Accounts, die Punkte sammeln, auch die, gegen die du noch nie gespielt hast.",
+      "Neu unter 👤 Konto → Spiel: „Punkte sammeln“. Wer es ausschaltet, wird auf 1000 zurückgesetzt und verschwindet aus der Rangliste."
+    ],
+    "en": [
+      "The rating is now global: it is calculated centrally and is the same for everyone on every device. The leaderboard shows all accounts that collect points, including those you have never played against.",
+      "New under 👤 Account → Game: “Collect points”. Switching it off resets you to 1000 and removes you from the leaderboard."
+    ]
+  },
+  {
     "date": "2026-12-01T23:05:00+01:00",
     "items": [
       "Neustart der Statistik: Rangliste, Rating und Durchschnitte zählen ab jetzt für alle neu. Die alten Spiele bleiben gespeichert, werden aber nicht mehr mitgezählt."

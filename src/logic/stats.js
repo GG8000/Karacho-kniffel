@@ -25,6 +25,30 @@ export function gamesOfStatMode(games, statMode) {
   return (games ?? []).filter((g) => statModeOf(g.mode) === statMode)
 }
 
+// Die ELO-Formel — an genau einer Stelle. Die Datenbank rechnet das globale
+// Rating mit derselben Formel nach (sql/global_rating.sql); wer hier etwas
+// ändert, muss sie dort mitziehen.
+//
+// parts: [{ key, isWinner }], ratingOf(key) -> aktueller Stand.
+// -> Map key -> Delta. Unter zwei Teilnehmern leer.
+export function eloDeltas(parts, ratingOf) {
+  const deltas = new Map()
+  const n = parts.length
+  if (n < 2) return deltas
+  for (const a of parts) {
+    let delta = 0
+    for (const b of parts) {
+      if (a === b) continue
+      const expected = 1 / (1 + 10 ** ((ratingOf(b.key) - ratingOf(a.key)) / 400))
+      const actual =
+        a.isWinner && !b.isWinner ? 1 : !a.isWinner && b.isWinner ? 0 : 0.5
+      delta += K * (actual - expected)
+    }
+    deltas.set(a.key, delta / (n - 1))
+  }
+  return deltas
+}
+
 export function computeStats(games) {
   const stats = {}
   const rating = {}
@@ -98,30 +122,11 @@ export function computeStats(games) {
     })
 
     // ELO (mode-agnostisch über isWinner), erst berechnen dann anwenden
-    const n = parts.length
-    if (n >= 2) {
-      const deltas = {}
-      parts.forEach((a) => {
-        const ka = keyOf(a)
-        let delta = 0
-        parts.forEach((b) => {
-          if (a === b) return
-          const kb = keyOf(b)
-          const expected = 1 / (1 + 10 ** ((rating[kb] - rating[ka]) / 400))
-          const actual =
-            a.isWinner && !b.isWinner
-              ? 1
-              : !a.isWinner && b.isWinner
-                ? 0
-                : 0.5
-          delta += K * (actual - expected)
-        })
-        deltas[ka] = delta / (n - 1)
-      })
-      Object.entries(deltas).forEach(([k, d]) => {
-        rating[k] += d
-      })
-    }
+    const deltas = eloDeltas(
+      parts.map((p) => ({ key: keyOf(p), isWinner: p.isWinner })),
+      (k) => rating[k],
+    )
+    for (const [k, d] of deltas) rating[k] += d
   }
 
   // Abgeleitete Felder

@@ -1,6 +1,12 @@
 // Lädt für den Auswertungs-Screen, was das gerade beendete Spiel am Rating
 // ändert. Der gemeinsame Pfad aller vier Spielmodi.
 //
+// Angemeldet zählt das GLOBALE Rating (lib/globalRating.js): Vorher-Stand aus
+// der Datenbank, Nachher mit derselben ELO-Formel. Gäste und Accounts, die
+// keine Punkte sammeln, bekommen keine Zeile. Nur ohne globales Rating (nicht
+// angemeldet, offline ohne gemerkten Stand) rechnet die Vorschau wie früher
+// lokal aus der Historie:
+//
 // Bewusst dieselbe Vorverarbeitung wie in screens/Statistics.jsx: erst
 // getHistory(), dann applyStatRules() mit den geladenen Regeln. Sonst weicht
 // die Vorschau bei zusammengelegten oder ausgeblendeten Spielern von der
@@ -12,7 +18,12 @@ import { getHistory } from '../storage'
 import { loadStatRules } from './statRules'
 import { applyStatRules, resolveKey } from '../logic/applyStatRules'
 import { gamesOfStatMode, keyOf, statModeOf } from '../logic/stats'
-import { ratingPreview, withoutMatchingGame } from '../logic/ratingPreview'
+import {
+  findMatchingGame,
+  ratingPreview,
+  withoutMatchingGame,
+} from '../logic/ratingPreview'
+import { fetchGlobalRatings, globalRatingPreview } from './globalRating'
 
 // Markiert das angehängte Spiel, damit es nach applyStatRules wiederzufinden ist.
 const PREVIEW_ID = '__preview__'
@@ -55,9 +66,22 @@ export function useRatingPreview(
     setState({ rows: [], loading: true })
 
     Promise.all([getHistory(), loadStatRules()])
-      .then(([history, rules]) => {
+      .then(async ([history, rules]) => {
         if (cancelled) return
         const sameMode = gamesOfStatMode(history, statMode)
+
+        // Global: ein schon gespeichertes Spiel (online) steckt evtl. schon im
+        // Datenbank-Stand — dann den Stand von davor holen.
+        const saved = alreadySaved ? findMatchingGame(sameMode, participants) : null
+        const globalRatings = await fetchGlobalRatings(statMode, {
+          until: saved?.playedAt ?? null,
+        })
+        if (cancelled) return
+        if (globalRatings) {
+          setState({ rows: globalRatingPreview(globalRatings, participants), loading: false })
+          return
+        }
+
         const base = alreadySaved
           ? withoutMatchingGame(sameMode, participants)
           : sameMode

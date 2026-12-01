@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from './lib/supabase'
+import { invalidateGlobalRatings } from './lib/globalRating'
 
 const CACHE_KEY = 'kniffel-cache-v2'
 const LEGACY_KEY = 'kniffel-history'
@@ -214,7 +215,10 @@ async function runSync() {
     }
   }
   lastSyncError = failed
-  if (pushed) knownPlayersCache = null
+  if (pushed) {
+    knownPlayersCache = null
+    invalidateGlobalRatings() // neue Spiele -> neuer Datenbank-Stand
+  }
   return pushed
 }
 

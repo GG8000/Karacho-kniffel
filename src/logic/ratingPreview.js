@@ -32,6 +32,17 @@ function sameResult(game, participants) {
 // synchronisiert), bleibt die Liste unverändert und die Rechnung stimmt
 // genauso.
 export function withoutMatchingGame(games = [], participants = []) {
+  const hitAt = matchingGameIndex(games, participants)
+  return hitAt === -1 ? games : games.filter((_, i) => i !== hitAt)
+}
+
+// Das jüngste Spiel mit genau diesem Ergebnis, oder null.
+export function findMatchingGame(games = [], participants = []) {
+  const hitAt = matchingGameIndex(games, participants)
+  return hitAt === -1 ? null : games[hitAt]
+}
+
+function matchingGameIndex(games, participants) {
   let hitAt = -1
   let hitPlayed = -Infinity
   games.forEach((game, i) => {
@@ -42,7 +53,7 @@ export function withoutMatchingGame(games = [], participants = []) {
       hitAt = i
     }
   })
-  return hitAt === -1 ? games : games.filter((_, i) => i !== hitAt)
+  return hitAt
 }
 
 // -> [{ key, name, before, after, delta }] in der Reihenfolge von participants.

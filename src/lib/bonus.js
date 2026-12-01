@@ -60,7 +60,7 @@ const hasUpper = (scores) => {
 // "gerade erreicht" — sonst knallt es beim Laden eines Spielstands bzw. beim
 // Beitreten eines Online-Spiels für jeden alten Bonus.
 //
-// Mit ausgeschalteter Einstellung "Punkte live anzeigen" bleibt sie stumm:
+// Mit ausgeschalteter Einstellung "SUMME live anzeigen" bleibt sie stumm:
 // sie würde sonst verraten, was die Einstellung verbergen soll.
 export function useBonusWatch(columns) {
   const state = useRef(new Map()) // key → 'below' | 'done'
@@ -77,7 +77,7 @@ export function useBonusWatch(columns) {
         state.current.set(key, reached ? 'done' : 'below')
       } else if (prev === 'below' && reached) {
         state.current.set(key, 'done')
-        if (getShowTotals()) announceBonus({ playerName, label })
+        if (getShowTotals().upper) announceBonus({ playerName, label })
       }
     }
   })

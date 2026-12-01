@@ -18,7 +18,7 @@ import { useScoresHistory } from "../lib/useScoresHistory";
 import { saveGame, toParticipants } from "../storage";
 import { useRatingPreview } from "../lib/useRatingPreview";
 import RatingDelta from "../components/RatingDelta";
-import { useShowTotals, TOTAL_ROWS } from "../lib/liveTotals";
+import { useShowTotals, showsRow } from "../lib/liveTotals";
 import { t } from "../i18n";
 
 function refreshTotals(playerScores) {
@@ -479,7 +479,7 @@ export default function LuckyScoreGame({ onExit }) {
         <div className="categories-column">
           <div className="cat-header">{t("KAT")}</div>
           {CATEGORIES.map((cat, i) =>
-            showTotals || !TOTAL_ROWS.has(i) ? (
+            showsRow(showTotals, i) ? (
               <div key={i} className="cat-cell">
                 {t(cat)}
               </div>

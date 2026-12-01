@@ -369,7 +369,6 @@ export default {
   "Paar Zweier oder Dreier": "Pair of 2s or 3s",
   "Paare, Drillinge, Vierlinge: Sie füllen die meisten Felder.": "Pairs, triples, quads: they fill the most boxes.",
   "Punkte": "Points",
-  "Punkte live anzeigen": "Show points live",
   "QR-Code scannen": "Scan QR code",
   "Quelle": "Source",
   "Rating aus euren gemeinsamen Spielen": "Rating from your games together",
@@ -427,7 +426,6 @@ export default {
   "Suche Spieler…": "Searching player…",
   "SUMME": "SUM",
   "SUMME und TOTAL laufen während des Spiels im Block mit.": "SUM and TOTAL are updated on the scorecard during the game.",
-  "SUMME und TOTAL sind aus dem Block entfernt — die Punkte gibt es erst in der Auswertung. Gilt für dieses Gerät, auch online.": "SUM and TOTAL are hidden from the scorecard — points are revealed in the results. Applies to this device, online too.",
   "Supabase ist nicht konfiguriert (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY fehlen). Du kannst nur lokal spielen.": "Supabase is not configured (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY missing). You can only play locally.",
   "Tipp": "Guess",
   "Tipp deinen Score — wer am nächsten dran ist gewinnt": "Predict your score — closest guess wins",
@@ -557,4 +555,7 @@ export default {
   "🥇 Bestleistung": "🥇 Best score",
   "BONUS!": "BONUS!",
   "+35 Punkte": "+35 points",
+  "SUMME (oben) live anzeigen": "Show SUM (upper) live",
+  "TOTAL (unten) live anzeigen": "Show TOTAL (lower) live",
+  "Ausgeschaltete Zeilen fehlen im Block — die Punkte gibt es erst in der Auswertung. Gilt für dieses Gerät, auch online.": "Rows switched off are hidden from the scorecard — points are revealed in the results. Applies to this device, online too.",
 }

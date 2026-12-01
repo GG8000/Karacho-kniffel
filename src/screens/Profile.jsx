@@ -474,50 +474,16 @@ export default function Profile({ onBack }) {
             {t('SPIEL')}
           </div>
 
-          <button
-            role="switch"
-            aria-checked={showTotals}
-            onClick={() => setShowTotals(!showTotals)}
-            style={{
-              width: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              background: 'rgba(255,255,255,0.06)',
-              border: 'none',
-              borderRadius: 'var(--radius-md)',
-              padding: '14px 16px',
-              color: 'white',
-              textAlign: 'left',
-              cursor: 'pointer',
-            }}
-          >
-            <span style={{ flex: 1, fontSize: 15 }}>{t('Punkte live anzeigen')}</span>
-            <span
-              style={{
-                width: 40,
-                height: 22,
-                borderRadius: 11,
-                background: showTotals ? 'var(--primary)' : 'rgba(255,255,255,0.15)',
-                position: 'relative',
-                flexShrink: 0,
-                transition: 'background 0.15s',
-              }}
-            >
-              <span
-                style={{
-                  position: 'absolute',
-                  top: 3,
-                  left: showTotals ? 21 : 3,
-                  width: 16,
-                  height: 16,
-                  borderRadius: 'var(--radius-sm)',
-                  background: 'white',
-                  transition: 'left 0.15s',
-                }}
-              />
-            </span>
-          </button>
+          <TotalsSwitch
+            label={t('SUMME (oben) live anzeigen')}
+            on={showTotals.upper}
+            onToggle={() => setShowTotals('upper', !showTotals.upper)}
+          />
+          <TotalsSwitch
+            label={t('TOTAL (unten) live anzeigen')}
+            on={showTotals.lower}
+            onToggle={() => setShowTotals('lower', !showTotals.lower)}
+          />
 
           <div
             style={{
@@ -527,9 +493,9 @@ export default function Profile({ onBack }) {
               marginTop: 8,
             }}
           >
-            {showTotals
+            {showTotals.upper && showTotals.lower
               ? t('SUMME und TOTAL laufen während des Spiels im Block mit.')
-              : t('SUMME und TOTAL sind aus dem Block entfernt — die Punkte gibt es erst in der Auswertung. Gilt für dieses Gerät, auch online.')}
+              : t('Ausgeschaltete Zeilen fehlen im Block — die Punkte gibt es erst in der Auswertung. Gilt für dieses Gerät, auch online.')}
           </div>
         </div>
 
@@ -671,5 +637,56 @@ export default function Profile({ onBack }) {
         )}
       </div>
     </div>
+  )
+}
+
+// Ein Schalter der Live-Punkte (siehe lib/liveTotals.js).
+function TotalsSwitch({ label, on, onToggle }) {
+  return (
+    <button
+      role="switch"
+      aria-checked={on}
+      onClick={onToggle}
+      style={{
+        width: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 12,
+        background: 'rgba(255,255,255,0.06)',
+        border: 'none',
+        borderRadius: 'var(--radius-md)',
+        padding: '14px 16px',
+        marginBottom: 6,
+        color: 'white',
+        textAlign: 'left',
+        cursor: 'pointer',
+      }}
+    >
+      <span style={{ flex: 1, fontSize: 15 }}>{label}</span>
+      <span
+        style={{
+          width: 40,
+          height: 22,
+          borderRadius: 11,
+          background: on ? 'var(--primary)' : 'rgba(255,255,255,0.15)',
+          position: 'relative',
+          flexShrink: 0,
+          transition: 'background 0.15s',
+        }}
+      >
+        <span
+          style={{
+            position: 'absolute',
+            top: 3,
+            left: on ? 21 : 3,
+            width: 16,
+            height: 16,
+            borderRadius: 'var(--radius-sm)',
+            background: 'white',
+            transition: 'left 0.15s',
+          }}
+        />
+      </span>
+    </button>
   )
 }

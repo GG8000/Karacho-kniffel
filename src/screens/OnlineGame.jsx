@@ -33,7 +33,7 @@ import { saveGame, toParticipants } from '../storage'
 import { useRatingPreview } from '../lib/useRatingPreview'
 import RatingDelta from '../components/RatingDelta'
 import Spinner from '../components/Spinner'
-import { useShowTotals, TOTAL_ROWS } from '../lib/liveTotals'
+import { useShowTotals, showsRow } from '../lib/liveTotals'
 import { t } from '../i18n'
 
 // Nur die gespielten Felder, ohne SUMME/TOTAL — so steht es in game_players.cells
@@ -102,7 +102,7 @@ function BlockColumn({
         const realIdx = categories.indexOf(cat)
         const entry = playerScores[realIdx]
         const isAuto = realIdx === 6 || realIdx === 14
-        if (isAuto && !showTotals) return null
+        if (!showsRow(showTotals, realIdx)) return null
         const isNext = realIdx === access.next
         const isTurnCell = isTurn && isNext
         const isClickable =
@@ -1040,7 +1040,7 @@ export default function OnlineGame({ gameId, onExit }) {
                 {t('KAT')}
               </div>
               {CATEGORIES.map((cat, i) =>
-                showTotals || !TOTAL_ROWS.has(i) ? (
+                showsRow(showTotals, i) ? (
                   <div
                     key={i}
                     className={`cat-cell${extremTurnRows.has(i) ? ' is-turn-row' : ''}`}
@@ -1055,7 +1055,7 @@ export default function OnlineGame({ gameId, onExit }) {
             <>
               <div className="cat-header">{t('KAT')}</div>
               {CATEGORIES.map((cat, i) =>
-                showTotals || !TOTAL_ROWS.has(i) ? (
+                showsRow(showTotals, i) ? (
                   <div key={i} className="cat-cell">
                     {t(cat)}
                   </div>
@@ -1092,7 +1092,7 @@ export default function OnlineGame({ gameId, onExit }) {
                     >
                       {isTurn ? '▶ ' : ''}
                       {isMe ? `${p.name} (${t('du')})` : p.name}
-                      {showTotals ? ` · ${getExtremTotal(p.profileId)}` : ''}
+                      {showTotals.lower ? ` · ${getExtremTotal(p.profileId)}` : ''}
                     </div>
                     <div style={{ display: 'flex' }}>
                       <BlockColumn

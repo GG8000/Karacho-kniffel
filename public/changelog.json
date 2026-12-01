@@ -1,5 +1,14 @@
 [
   {
+    "date": "2026-12-01T22:56:00+01:00",
+    "items": [
+      "Live-Punkte getrennt einstellbar: SUMME (oben) und TOTAL (unten) lassen sich unter 👤 Konto → Spiel einzeln aus- und einschalten."
+    ],
+    "en": [
+      "Live points can be set separately: SUM (upper) and TOTAL (lower) can each be switched on or off under 👤 Account → Game."
+    ]
+  },
+  {
     "date": "2026-12-01T22:50:00+01:00",
     "items": [
       "Online: Wer oben genau drei Würfel einträgt, bekommt nicht mehr fälschlich die Streich-Animation. Sie kommt nur noch beim echten Streichen.",

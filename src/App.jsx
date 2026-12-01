@@ -44,7 +44,7 @@ import RatingDelta from "./components/RatingDelta";
 import { pathForState, screenForPath, isTransientPath } from "./lib/analytics";
 import { startSessionTracking } from "./lib/geoSession";
 import Spinner from "./components/Spinner";
-import { useShowTotals, TOTAL_ROWS } from "./lib/liveTotals";
+import { useShowTotals, showsRow } from "./lib/liveTotals";
 import LaunchSplash from "./components/LaunchSplash";
 import "./App.css";
 import { t } from "./i18n";
@@ -655,7 +655,7 @@ export default function App() {
         <div className="categories-column">
           <div className="cat-header">{t("KAT")}</div>
           {CATEGORIES.map((cat, i) =>
-            showTotals || !TOTAL_ROWS.has(i) ? (
+            showsRow(showTotals, i) ? (
               <div key={i} className="cat-cell">
                 {t(cat)}
               </div>

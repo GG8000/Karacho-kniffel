@@ -23,7 +23,7 @@ import { useScoresHistory } from "../lib/useScoresHistory";
 import { saveGame, toParticipants } from "../storage";
 import { useRatingPreview } from "../lib/useRatingPreview";
 import RatingDelta from "../components/RatingDelta";
-import { useShowTotals, TOTAL_ROWS } from "../lib/liveTotals";
+import { useShowTotals, showsRow } from "../lib/liveTotals";
 import { t } from "../i18n";
 
 function refreshTotals(playerScores) {
@@ -87,7 +87,7 @@ function BlockColumn({
         const realIdx = CATS_NORMAL.indexOf(cat);
         const entry = playerScores[realIdx];
         const isAuto = realIdx === 6 || realIdx === 14;
-        if (isAuto && !showTotals) return null;
+        if (!showsRow(showTotals, realIdx)) return null;
         const isNext = realIdx === access.next;
         // Nächste Zelle des Spielers, der dran ist: kräftig in Cyan. Bei den
         // anderen bleibt sie dezent lila, sonst leuchtet der ganze Block.
@@ -754,7 +754,7 @@ export default function KniffelExtrem({ onExit }) {
             {t("KAT")}
           </div>
           {CATS_NORMAL.map((cat, i) =>
-            showTotals || !TOTAL_ROWS.has(i) ? (
+            showsRow(showTotals, i) ? (
               <div
                 key={i}
                 className={`cat-cell${turnRows.has(i) ? " is-turn-row" : ""}`}
@@ -791,7 +791,7 @@ export default function KniffelExtrem({ onExit }) {
                 >
                   {isTurn ? "▶ " : ""}
                   {name}
-                  {showTotals ? ` · ${getTotal(pIdx)}` : ""}
+                  {showTotals.lower ? ` · ${getTotal(pIdx)}` : ""}
                 </div>
                 <div style={{ display: "flex" }}>
                   <BlockColumn

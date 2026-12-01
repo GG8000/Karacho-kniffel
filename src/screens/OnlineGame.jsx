@@ -242,11 +242,18 @@ export default function OnlineGame({ gameId, onExit }) {
 
   // Hintergrund-Prüfung: Neu eingetroffene Kniffel / Streichungen von Mitspielern
   // fangen wir auch dann ab, falls ein Broadcast-Paket verloren ging
+  // Der erste Stand nach dem Laden ist kein "neu eingetroffen" — sonst feiert
+  // man beim Beitreten jeden alten Kniffel nach. Die Map wird jedes Mal neu
+  // gebaut, damit nach Revanche/Löschen dieselbe Zelle wieder auslösen kann.
+  const scoresSeeded = useRef(false)
   useEffect(() => {
+    if (!game) return
+    const next = new Map()
     for (const s of scores) {
       const key = `${s.profile_id}:${s.category_index}`
+      next.set(key, s)
       const prev = prevScoresMap.current.get(key)
-      if (!prev && s.profile_id !== meId) {
+      if (scoresSeeded.current && !prev && s.profile_id !== meId) {
         const playerName = players.find((p) => p.profileId === s.profile_id)?.name
         const cIdx = isExtrem
           ? decodeExtremCat(s.category_index).cIdx
@@ -276,9 +283,10 @@ export default function OnlineGame({ gameId, onExit }) {
           )
         }
       }
-      prevScoresMap.current.set(key, s)
     }
-  }, [scores, meId, players, isExtrem, triggerEffect])
+    prevScoresMap.current = next
+    scoresSeeded.current = true
+  }, [game, scores, meId, players, isExtrem, triggerEffect])
 
   function armedFor(pIdx) {
     if (!armed) return null
@@ -372,12 +380,9 @@ export default function OnlineGame({ gameId, onExit }) {
       // 1. Klick: Punkte eintragen
       recordTurn({
         gameId,
-        profileId: meId,
         categoryIndex: cIdx,
         value: points,
         isKniffel: false,
-        advanceTurn: true,
-        nextTurn: (mySeat + 1) % players.length,
       })
         .then(load)
         .catch((e) => setError(e.message))
@@ -396,17 +401,15 @@ export default function OnlineGame({ gameId, onExit }) {
       )
       recordTurn({
         gameId,
-        profileId: meId,
         categoryIndex: cIdx,
         value: 0,
         isKniffel: false,
-        advanceTurn: false,
       })
         .then(load)
         .catch((e) => setError(e.message))
     } else {
       // 3. Klick: Löschen
-      deleteLiveScore(gameId, meId, cIdx)
+      deleteLiveScore(gameId, cIdx)
         .then(load)
         .catch((e) => setError(e.message))
     }
@@ -414,7 +417,6 @@ export default function OnlineGame({ gameId, onExit }) {
 
   async function handleNormalSave(val, isKniffel, face = null) {
     const cIdx = modal.cIdx
-    const isNew = scoresByPlayer[meId]?.[cIdx] === undefined
     setModal(null)
 
     if (isKniffel) {
@@ -446,12 +448,9 @@ export default function OnlineGame({ gameId, onExit }) {
     try {
       await recordTurn({
         gameId,
-        profileId: meId,
         categoryIndex: cIdx,
         value: val,
         isKniffel,
-        advanceTurn: isNew,
-        nextTurn: (mySeat + 1) % players.length,
       })
       load()
     } catch (e) {
@@ -463,7 +462,7 @@ export default function OnlineGame({ gameId, onExit }) {
     const cIdx = modal.cIdx
     setModal(null)
     try {
-      await deleteLiveScore(gameId, meId, cIdx)
+      await deleteLiveScore(gameId, cIdx)
       load()
     } catch (e) {
       setError(e.message ?? 'Löschen fehlgeschlagen.')
@@ -527,12 +526,9 @@ export default function OnlineGame({ gameId, onExit }) {
     if (isNew) {
       recordTurn({
         gameId,
-        profileId: meId,
         categoryIndex: catIndex,
         value: points,
         isKniffel: false,
-        advanceTurn: true,
-        nextTurn: (mySeat + 1) % players.length,
       })
         .then(load)
         .catch((e) => setError(e.message))
@@ -550,16 +546,14 @@ export default function OnlineGame({ gameId, onExit }) {
       )
       recordTurn({
         gameId,
-        profileId: meId,
         categoryIndex: catIndex,
         value: 0,
         isKniffel: false,
-        advanceTurn: false,
       })
         .then(load)
         .catch((e) => setError(e.message))
     } else {
-      deleteLiveScore(gameId, meId, catIndex)
+      deleteLiveScore(gameId, catIndex)
         .then(load)
         .catch((e) => setError(e.message))
     }
@@ -568,7 +562,6 @@ export default function OnlineGame({ gameId, onExit }) {
   async function handleExtremSave(val, isKniffel, face = null) {
     const { block, cIdx } = modal
     const catIndex = encodeExtremCat(block, cIdx)
-    const isNew = extremScores[meId]?.[block]?.[cIdx] === undefined
     setModal(null)
 
     if (isKniffel) {
@@ -600,12 +593,9 @@ export default function OnlineGame({ gameId, onExit }) {
     try {
       await recordTurn({
         gameId,
-        profileId: meId,
         categoryIndex: catIndex,
         value: val,
         isKniffel,
-        advanceTurn: isNew,
-        nextTurn: (mySeat + 1) % players.length,
       })
       load()
     } catch (e) {
@@ -618,7 +608,7 @@ export default function OnlineGame({ gameId, onExit }) {
     const catIndex = encodeExtremCat(block, cIdx)
     setModal(null)
     try {
-      await deleteLiveScore(gameId, meId, catIndex)
+      await deleteLiveScore(gameId, catIndex)
       load()
     } catch (e) {
       setError(e.message ?? 'Löschen fehlgeschlagen.')
@@ -856,7 +846,7 @@ export default function OnlineGame({ gameId, onExit }) {
                 padding: '6px 0',
               }}
             >
-              ⏳ Warte auf den Host für eine neue Runde…
+              ⏳ Du bleibst in der Lobby — der Host startet die nächste Runde…
             </div>
           )}
           <button
@@ -864,7 +854,7 @@ export default function OnlineGame({ gameId, onExit }) {
             style={{ opacity: 0.8 }}
             onClick={onExit}
           >
-            Zum Menü →
+            Lobby verlassen
           </button>
         </div>
       </div>

@@ -12,7 +12,8 @@ Die Projekt-URL nimmt `api/session.js` aus `VITE_SUPABASE_URL`; ein optionales
 `SUPABASE_URL` hat Vorrang, falls es gesetzt ist.
 
 Für die Städte-Statistik muss `sql/city_stats.sql` einmal im Supabase-SQL-Editor
-laufen. Lokal testen mit `npx vercel dev` (unter `npm run dev` gibt es `/api/*`
+laufen, für den Online-Modus (Extrem, Korrekturen, Lobby-Rückkehr)
+`sql/live_games.sql`. Lokal testen mit `npx vercel dev` (unter `npm run dev` gibt es `/api/*`
 nicht) und `GEO_DEV_CITY=<Stadt>`, weil die Geo-Header nur auf Vercel ankommen.
 
 # Improvements

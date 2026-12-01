@@ -21,7 +21,6 @@ export default function OnlineLobby({ onBack }) {
   const [gameId, setGameId] = useState(null)
   const [joinCode, setJoinCode] = useState(null) // Anzeige beim Host
   const [snap, setSnap] = useState(null) // { game, players, scores }
-  const [selectedMode, setSelectedMode] = useState('normal') // 'normal' | 'extrem'
   const [codeInput, setCodeInput] = useState('')
   const [scanning, setScanning] = useState(false)
   const [qrSrc, setQrSrc] = useState(null)
@@ -31,7 +30,13 @@ export default function OnlineLobby({ onBack }) {
 
   useEffect(() => {
     if (!gameId) return
-    const load = () => fetchGame(gameId).then(setSnap).catch(() => {})
+    const load = () =>
+      fetchGame(gameId)
+        .then((s) => {
+          setSnap(s)
+          if (s.game?.join_code) setJoinCode(s.game.join_code)
+        })
+        .catch(() => {})
     load()
     return subscribeGame(gameId, load)
   }, [gameId])
@@ -55,7 +60,7 @@ export default function OnlineLobby({ onBack }) {
     setBusyLabel('Spiel wird erstellt…')
     setError(null)
     try {
-      const { id, join_code } = await createGame(selectedMode)
+      const { id, join_code } = await createGame()
       setJoinCode(join_code)
       setGameId(id)
     } catch (e) {
@@ -190,20 +195,22 @@ export default function OnlineLobby({ onBack }) {
           <span style={{ fontSize: 13, color: 'var(--text-dim)' }}>Modus:</span>
           {isHost ? (
             <div style={{ display: 'flex', gap: 6 }}>
-              <button
-                className={snap.game.mode === 'normal' ? 'btn-primary' : 'btn-outline'}
-                style={{ padding: '4px 10px', fontSize: 12, borderRadius: 'var(--radius-sm)' }}
-                onClick={() => setGameMode(gameId, 'normal').catch((e) => setError(e.message))}
-              >
-                🎲 Normal
-              </button>
-              <button
-                className={snap.game.mode === 'extrem' ? 'btn-primary' : 'btn-outline'}
-                style={{ padding: '4px 10px', fontSize: 12, borderRadius: 'var(--radius-sm)' }}
-                onClick={() => setGameMode(gameId, 'extrem').catch((e) => setError(e.message))}
-              >
-                🔥 Extrem
-              </button>
+              {[
+                ['normal', '🎲 Normal'],
+                ['extrem', '🔥 Extrem'],
+              ].map(([mode, label]) => (
+                <button
+                  key={mode}
+                  className={snap.game.mode === mode ? 'btn-primary' : 'btn-outline'}
+                  style={{ padding: '8px 14px', fontSize: 13, borderRadius: 'var(--radius-sm)' }}
+                  onClick={() => {
+                    setError(null)
+                    setGameMode(gameId, mode).catch((e) => setError(e.message))
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
           ) : (
             <span
@@ -326,33 +333,13 @@ export default function OnlineLobby({ onBack }) {
         Jeder würfelt bei sich mit echten Würfeln — die Tabelle seht ihr live.
       </div>
 
-      {/* Modus-Auswahl vor Erstellung */}
-      <div style={{ display: 'flex', gap: 8, width: '100%', maxWidth: 320 }}>
-        <button
-          type="button"
-          className={selectedMode === 'normal' ? 'btn-primary' : 'btn-outline'}
-          style={{ flex: 1, padding: '10px 0', fontSize: 13, fontWeight: 'bold' }}
-          onClick={() => setSelectedMode('normal')}
-        >
-          🎲 Normal
-        </button>
-        <button
-          type="button"
-          className={selectedMode === 'extrem' ? 'btn-primary' : 'btn-outline'}
-          style={{ flex: 1, padding: '10px 0', fontSize: 13, fontWeight: 'bold' }}
-          onClick={() => setSelectedMode('extrem')}
-        >
-          🔥 Extrem
-        </button>
-      </div>
-
       <button
         className="btn-primary"
         style={{ width: '100%', maxWidth: 320 }}
         onClick={handleCreate}
         disabled={busy}
       >
-        {selectedMode === 'extrem' ? 'Neues Extrem-Spiel erstellen' : 'Neues Spiel erstellen'}
+        Neues Spiel erstellen
       </button>
 
       <div style={{ color: 'var(--text-faint)', fontSize: 12 }}>

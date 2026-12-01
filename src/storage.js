@@ -125,22 +125,35 @@ async function pushGame(game) {
     .eq('created_by', uid)
     .eq('client_id', game.clientId)
     .maybeSingle()
+  // Ist ein früherer Versuch nach dem games-Insert abgebrochen, steht das Spiel
+  // ohne Teilnehmer in der Cloud. Dann nur die Teilnehmer nachschieben — es
+  // einfach als synchronisiert abzuhaken, ließ das Spiel aus der Statistik
+  // verschwinden (lokal "synced", in der Cloud ohne game_players-Zeilen).
+  let row = existing
   if (existing) {
-    markSynced(game.clientId)
-    return true
+    const { count, error: countError } = await supabase
+      .from('game_players')
+      .select('game_id', { count: 'exact', head: true })
+      .eq('game_id', existing.id)
+    if (countError) throw countError
+    if (count > 0) {
+      markSynced(game.clientId)
+      return true
+    }
+  } else {
+    const { data, error } = await supabase
+      .from('games')
+      .insert({
+        client_id: game.clientId,
+        mode: game.mode,
+        created_by: uid,
+        played_at: game.playedAt,
+      })
+      .select('id')
+      .single()
+    if (error) throw error
+    row = data
   }
-
-  const { data: row, error } = await supabase
-    .from('games')
-    .insert({
-      client_id: game.clientId,
-      mode: game.mode,
-      created_by: uid,
-      played_at: game.playedAt,
-    })
-    .select('id')
-    .single()
-  if (error) throw error
 
   const rows = game.participants.map((p) => ({
     game_id: row.id,

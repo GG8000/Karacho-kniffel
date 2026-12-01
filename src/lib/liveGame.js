@@ -5,6 +5,22 @@ async function currentUserId() {
   return data?.user?.id ?? null
 }
 
+// Fehlt eine RPC, ist sql/live_games.sql auf dem Server noch nicht gelaufen —
+// das soll dann auch so dastehen statt einer kryptischen PostgREST-Meldung.
+function friendly(error) {
+  const msg = error?.message ?? String(error)
+  if (/Could not find the function|function .* does not exist/i.test(msg)) {
+    return new Error('Server-Update fehlt: sql/live_games.sql in Supabase ausführen.')
+  }
+  return error instanceof Error ? error : new Error(msg)
+}
+
+async function rpc(name, args) {
+  const { data, error } = await supabase.rpc(name, args)
+  if (error) throw friendly(error)
+  return data
+}
+
 // Kodierung der 3 Blöcke für Extrem Kniffel in den Integer category_index
 export function encodeExtremCat(block, cIdx) {
   const blockOffsets = { topDown: 0, bottomUp: 100, normal: 200 }
@@ -21,30 +37,19 @@ export function decodeExtremCat(categoryIndex) {
 }
 
 // Legt ein Online-Spiel an (Host + Lobby). RPC gibt { id, join_code } zurück.
-export async function createGame(mode = 'normal') {
-  const { data, error } = await supabase.rpc('create_live_game', {
-    p_mode: mode,
-  })
-  if (error) throw error
-  return data // { id, join_code }
+// Der Modus wird in der Lobby gewählt; neu ist ein Spiel immer 'normal'.
+export async function createGame() {
+  return rpc('create_live_game', { p_mode: 'normal' }) // { id, join_code }
 }
 
-// Modus im bestehenden Spiel anpassen (Host in der Lobby)
+// Modus umstellen (nur Host, nur in der Lobby / nach der Auswertung)
 export async function setGameMode(gameId, mode) {
-  const { error } = await supabase
-    .from('live_games')
-    .update({ mode })
-    .eq('id', gameId)
-  if (error) throw error
+  await rpc('live_set_mode', { p_game: gameId, p_mode: mode })
 }
 
 // Tritt einem Lobby-Spiel per Code bei. RPC gibt { id } zurück oder wirft.
 export async function joinByCode(code) {
-  const { data, error } = await supabase.rpc('join_live_game', {
-    p_code: code.trim().toUpperCase(),
-  })
-  if (error) throw error
-  return data // { id }
+  return rpc('join_live_game', { p_code: code.trim().toUpperCase() }) // { id }
 }
 
 // Vollständiger Zustand: Spiel + Spieler (mit Namen) + alle Zellen.
@@ -66,6 +71,8 @@ export async function fetchGame(gameId) {
       .eq('game_id', gameId),
   ])
   if (gameRes.error) throw gameRes.error
+  if (playersRes.error) throw playersRes.error
+  if (scoresRes.error) throw scoresRes.error
 
   return {
     game: gameRes.data,
@@ -78,109 +85,37 @@ export async function fetchGame(gameId) {
   }
 }
 
-// Einen Zug spielen: setzt EINE Zelle und schaltet optional den Zug weiter.
-// Wird direkt ohne Bestätigungsknopf gespeichert und erlaubt nachträgliche Korrekturen.
-export async function recordTurn({
-  gameId,
-  profileId,
-  categoryIndex,
-  value,
-  isKniffel = false,
-  advanceTurn = false,
-  nextTurn = 0,
-}) {
-  // Direkt per upsert auf live_scores speichern
-  const { error: upsertErr } = await supabase
-    .from('live_scores')
-    .upsert(
-      {
-        game_id: gameId,
-        profile_id: profileId,
-        category_index: categoryIndex,
-        value,
-        is_kniffel: isKniffel,
-      },
-      { onConflict: 'game_id,profile_id,category_index' },
-    )
-
-  if (upsertErr) {
-    // Falls RLS nur play_turn erlaubt, als Fallback versuchen
-    const { error: rpcErr } = await supabase.rpc('play_turn', {
-      p_game: gameId,
-      p_cat: categoryIndex,
-      p_value: value,
-      p_is_kniffel: isKniffel,
-    })
-    if (rpcErr) throw upsertErr || rpcErr
-  }
-
-  // Zugweiterleitung bei neuem Zug
-  if (advanceTurn) {
-    await supabase
-      .from('live_games')
-      .update({ current_turn: nextTurn })
-      .eq('id', gameId)
-  }
-}
-
-// Eintrag wieder löschen (z.B. im Sheet auf "Löschen" getippt)
-export async function deleteLiveScore(gameId, profileId, categoryIndex) {
-  const { error } = await supabase
-    .from('live_scores')
-    .delete()
-    .eq('game_id', gameId)
-    .eq('profile_id', profileId)
-    .eq('category_index', categoryIndex)
-  if (error) throw error
-}
-
-// Alle Punkte eines Spiels leeren (für Revanche / Lobby-Rückkehr)
-export async function resetGameScores(gameId) {
-  const { error } = await supabase
-    .from('live_scores')
-    .delete()
-    .eq('game_id', gameId)
-  if (error) throw error
-}
-
-// Nach Spielende zurück zur Lobby: Punkte leeren, Status auf 'lobby'
-export async function returnToLobby(gameId) {
-  await resetGameScores(gameId)
-  const { error } = await supabase
-    .from('live_games')
-    .update({ status: 'lobby', current_turn: 0 })
-    .eq('id', gameId)
-  if (error) throw error
-}
-
-// Replay / Revanche: Punkte leeren, Status auf 'playing' (neues Spiel startet sofort)
-export async function replayGame(gameId) {
-  await resetGameScores(gameId)
-  const { error } = await supabase
-    .from('live_games')
-    .update({ status: 'playing', current_turn: 0 })
-    .eq('id', gameId)
-  if (error) throw error
-}
-
-// Legacy-Hilfsfunktion für Rückwärtskompatibilität
-export async function playTurn(gameId, categoryIndex, value, isKniffel = false) {
-  const { error } = await supabase.rpc('play_turn', {
+// Eine eigene Zelle setzen. Der Server entscheidet: leere Zelle = Zug (nur wer
+// dran ist, danach ist der Nächste dran), gefüllte Zelle = Korrektur (jederzeit,
+// der Zug bleibt, wo er ist).
+export async function recordTurn({ gameId, categoryIndex, value, isKniffel = false }) {
+  await rpc('live_set_cell', {
     p_game: gameId,
     p_cat: categoryIndex,
     p_value: value,
     p_is_kniffel: isKniffel,
   })
-  if (error) throw error
+}
+
+// Eigenen Eintrag wieder löschen (im Sheet auf "Löschen" getippt)
+export async function deleteLiveScore(gameId, categoryIndex) {
+  await rpc('live_clear_cell', { p_game: gameId, p_cat: categoryIndex })
+}
+
+// Nach Spielende zurück zur Lobby: Punkte leeren, Status 'lobby'. Alle Spieler
+// bleiben drin — der Host kann den Modus wechseln und neu starten.
+export async function returnToLobby(gameId) {
+  await rpc('live_back_to_lobby', { p_game: gameId })
+}
+
+// Revanche: Punkte leeren, sofort wieder 'playing' (gleicher Modus).
+export async function replayGame(gameId) {
+  await rpc('live_restart', { p_game: gameId })
 }
 
 // Reihenfolge festlegen (nur Host, nur in der Lobby). orderedIds = profile-IDs.
 export async function reorderPlayers(gameId, orderedIds) {
-  const { error } = await supabase.rpc('reorder_players', {
-    p_game: gameId,
-    p_order: orderedIds,
-  })
-  if (error) throw error
+  await rpc('reorder_players', { p_game: gameId, p_order: orderedIds })
 }
 
 // Spiel starten: erster Sitz (0) beginnt.
@@ -210,11 +145,21 @@ export async function leaveGame(gameId) {
     .eq('profile_id', uid)
 }
 
-// Realtime: ruft onChange bei Änderungen an Spiel/Spielern/Scores auf.
-// Unterstützt broadcast für Sofort-Effekte (Kniffel-Feier, Streichen-Animation) auf beiden Bildschirmen.
+// Realtime: ruft onChange bei jeder Änderung an Spiel/Spielern/Scores auf.
+//
+// Der Topic-Name MUSS eindeutig sein: Lobby und Spielbildschirm abonnieren
+// dasselbe Spiel gleichzeitig. supabase.channel() gibt bei gleichem Namen den
+// SCHON abonnierten Channel zurück, und .on() darauf wirft
+// "cannot add postgres_changes callbacks … after subscribe()" — das hat den
+// Spielbildschirm beim Start jedes Online-Spiels abstürzen lassen.
+//
+// Effekte (Kniffel-Feier, Streichen) laufen über einen EIGENEN Broadcast-
+// Channel, dessen Name auf allen Geräten gleich sein muss — sonst kämen sie
+// beim Mitspieler nie an. Den öffnet nur der Spielbildschirm, also nur einmal.
 export function subscribeGame(gameId, onChange, onEffect) {
-  const channel = supabase.channel(`live_game_${gameId}`)
-
+  const channel = supabase.channel(
+    `live:${gameId}:${Math.random().toString(16).slice(2)}`,
+  )
   channel.on(
     'postgres_changes',
     { event: '*', schema: 'public', table: 'live_games', filter: `id=eq.${gameId}` },
@@ -227,24 +172,23 @@ export function subscribeGame(gameId, onChange, onEffect) {
       onChange,
     )
   }
-
-  if (onEffect) {
-    channel.on('broadcast', { event: 'effect' }, ({ payload }) => {
-      if (payload) onEffect(payload)
-    })
-  }
-
   channel.subscribe()
 
-  const cleanup = () => supabase.removeChannel(channel)
-  cleanup.broadcastEffect = (effect) => {
-    channel.send({
-      type: 'broadcast',
-      event: 'effect',
-      payload: effect,
+  let fx = null
+  if (onEffect) {
+    fx = supabase.channel(`live_fx:${gameId}`)
+    fx.on('broadcast', { event: 'effect' }, ({ payload }) => {
+      if (payload) onEffect(payload)
     })
+    fx.subscribe()
   }
-  cleanup.unsubscribe = cleanup
 
+  const cleanup = () => {
+    supabase.removeChannel(channel)
+    if (fx) supabase.removeChannel(fx)
+  }
+  cleanup.broadcastEffect = (effect) => {
+    fx?.send({ type: 'broadcast', event: 'effect', payload: effect })
+  }
   return cleanup
 }

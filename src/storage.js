@@ -94,7 +94,7 @@ export async function saveGame(payload) {
   // Cloud-Push best-effort im HINTERGRUND: bewusst NICHT awaited, damit die UI
   // nie am Netz hängt. Klappt es nicht (offline/RLS), bleibt das Spiel in der
   // Queue und syncPending() schiebt es später nach.
-  pushGame(game).catch(() => {})
+  syncPending().catch(() => {})
   return game
 }
 
@@ -173,18 +173,61 @@ async function pushGame(game) {
   return true
 }
 
-export async function syncPending() {
+// Letzter Fehler beim Hochladen — die Statistik zeigt ihn an, statt dass ein
+// Spiel stumm nur auf einem Gerät liegt.
+let lastSyncError = null
+
+// Nur EIN Sync zur Zeit: App (Fokus/online) und Statistik stoßen ihn
+// gleichzeitig an. Zwei parallele Läufe prüfen beide "schon da?" -> nein und
+// legen dasselbe Spiel zweimal an — dann zählt es doppelt.
+// Kommt während eines Laufs ein neues Spiel dazu, folgt genau ein weiterer.
+let syncInFlight = null
+let syncAgain = null
+
+export function syncPending() {
+  if (!syncInFlight) {
+    syncInFlight = runSync().finally(() => {
+      syncInFlight = null
+    })
+    return syncInFlight
+  }
+  syncAgain ??= syncInFlight
+    .catch(() => {})
+    .then(() => {
+      syncAgain = null
+      return syncPending()
+    })
+  return syncAgain
+}
+
+async function runSync() {
   const uid = await currentUserId()
   if (!uid) return 0
   let pushed = 0
+  let failed = null
   for (const game of readCache().filter((g) => !g.synced)) {
     try {
       if (await pushGame({ ...game, createdBy: uid })) pushed++
-    } catch {
+    } catch (e) {
       // offline / RLS -> beim nächsten Versuch
+      failed = e?.message ?? String(e)
     }
   }
+  lastSyncError = failed
+  if (pushed) knownPlayersCache = null
   return pushed
+}
+
+// Wie viele Spiele liegen nur auf DIESEM Gerät? Genau die fehlen auf dem
+// anderen — der häufigste Grund für "auf zwei Geräten verschiedene Statistik".
+export async function getSyncStatus() {
+  const uid = await currentUserId()
+  if (!uid) return { loggedIn: false, pending: 0, error: null }
+  return {
+    loggedIn: true,
+    pending: readCache().filter((g) => !g.synced).length,
+    error: lastSyncError,
+  }
 }
 
 // --- Lesen -----------------------------------------------------------------
@@ -194,20 +237,39 @@ async function fetchCloudGames() {
   if (!uid) return null
 
   // RLS liefert nur Zeilen aus Spielen, die ich sehen darf.
-  const { data, error } = await supabase
-    .from('game_players')
-    .select(
-      'game_id, profile_id, guest_name, final_score, is_winner, kniffel_count, cells, games(mode, played_at), profiles(display_name)',
-    )
-  if (error) throw error
+  //
+  // Seitenweise: PostgREST gibt pro Anfrage höchstens 1000 Zeilen zurück
+  // (Supabase-Standard "max rows") und schneidet den Rest STILL ab. Bei ~3
+  // Spielern je Spiel fehlten damit ab gut 300 Spielen willkürlich Teile der
+  // Historie. Die Sortierung muss eindeutig sein, sonst rutschen Zeilen
+  // zwischen zwei Seiten durch.
+  const PAGE = 1000
+  const data = []
+  for (let from = 0; ; from += PAGE) {
+    const { data: page, error } = await supabase
+      .from('game_players')
+      .select(
+        'game_id, profile_id, guest_name, final_score, is_winner, kniffel_count, cells, games(mode, played_at, client_id, created_by), profiles(display_name)',
+      )
+      .order('game_id')
+      .order('profile_id', { nullsFirst: true })
+      .order('guest_name', { nullsFirst: true })
+      .range(from, from + PAGE - 1)
+    if (error) throw error
+    data.push(...(page ?? []))
+    if (!page || page.length < PAGE) break
+  }
 
   const byGame = new Map()
-  for (const r of data ?? []) {
+  for (const r of data) {
     if (!byGame.has(r.game_id)) {
       byGame.set(r.game_id, {
         id: r.game_id,
         mode: r.games?.mode,
         playedAt: r.games?.played_at,
+        dedupeKey: r.games?.client_id
+          ? `${r.games.created_by}:${r.games.client_id}`
+          : null,
         participants: [],
       })
     }
@@ -220,7 +282,19 @@ async function fetchCloudGames() {
       cells: r.cells ?? null,
     })
   }
-  return [...byGame.values()]
+  // Zwei gleichzeitige Syncs konnten früher dasselbe Spiel doppelt anlegen
+  // (gleiche client_id). Solche Dubletten zählen hier nur einmal.
+  const seen = new Set()
+  const games = []
+  for (const g of byGame.values()) {
+    if (g.dedupeKey) {
+      if (seen.has(g.dedupeKey)) continue
+      seen.add(g.dedupeKey)
+    }
+    delete g.dedupeKey
+    games.push(g)
+  }
+  return games
 }
 
 export async function getHistory() {

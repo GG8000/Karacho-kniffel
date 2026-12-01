@@ -2,9 +2,14 @@
 // tatsächlich einträgt (Ø, Median, Verteilung, Streich-/Trefferquote, Vorbonus).
 //
 // Datenquelle sind dieselben Spiele wie in stats.js (aus getHistory()), aber es
-// zählen nur Spiele mit game.mode === 'normal' UND vorhandenem participant.cells.
+// zählen nur Spiele mit vorhandenem participant.cells.
 //
-// cells = { [cIdx]: { value, isKniffel } } für die Spielindizes (0-5, 7-13).
+// Normal:  cells = { [cIdx]: { value, isKniffel } } für die Spielindizes (0-5, 7-13).
+// Extrem:  cells = { topDown, bottomUp, normal } mit je einem solchen Block.
+//          Jeder Block zählt wie ein eigener Zettel — dieselbe Chance ist dort
+//          dreimal eingetragen, und alle drei sagen etwas über den Spieler aus.
+//          Ohne Extrem stand der Ø Chance bei Leuten, die fast nur Extrem
+//          spielen, praktisch auf dem einen letzten Normal-Spiel.
 
 import { keyOf } from './stats'
 import { calculateUpperAbsolutePoints } from './calculator'
@@ -105,38 +110,48 @@ function finalizeEntry(raw) {
   }
 }
 
+// Die einzelnen Zettel eines Teilnehmers (Normal: einer, Extrem: bis zu drei).
+const EXTREM_BLOCKS = ['topDown', 'bottomUp', 'normal']
+function sheetsOf(mode, cells) {
+  if (!cells || typeof cells !== 'object') return []
+  if (mode === 'normal') return [cells]
+  if (mode === 'extrem') {
+    return EXTREM_BLOCKS.map((b) => cells[b]).filter(
+      (c) => c && typeof c === 'object',
+    )
+  }
+  return []
+}
+
+function addSheet(entry, cells) {
+  entry.gamesWithCells++
+  for (const [ci, cell] of Object.entries(cells)) {
+    const cIdx = Number(ci)
+    if (!ALL_INDICES.includes(cIdx) || cell == null) continue
+    accumulate(entry, cIdx, cell.value ?? 0)
+  }
+  // Vorbonus: oberer Teil ≥ 63 Absolutpunkte
+  const upper = {}
+  for (const ci of UPPER_INDICES) {
+    if (cells[ci] != null) upper[ci] = { value: cells[ci].value ?? 0 }
+  }
+  if (calculateUpperAbsolutePoints(upper) >= 63) entry.bonusGames++
+}
+
 // Haupt-Aggregat. Gibt { [playerKey]: entry, __global: entry } zurück.
 export function computeCategoryStats(games) {
   const raw = { __global: emptyEntry() }
 
   for (const game of games ?? []) {
-    if (game.mode !== 'normal') continue
     for (const p of game.participants ?? []) {
-      const cells = p.cells
-      if (!cells || typeof cells !== 'object') continue
+      const sheets = sheetsOf(game.mode, p.cells)
+      if (!sheets.length) continue
 
       const key = keyOf(p)
       const entry = (raw[key] ??= emptyEntry())
-      const global = raw.__global
-
-      entry.gamesWithCells++
-      global.gamesWithCells++
-
-      for (const [ci, cell] of Object.entries(cells)) {
-        const cIdx = Number(ci)
-        if (!ALL_INDICES.includes(cIdx) || cell == null) continue
-        accumulate(entry, cIdx, cell.value ?? 0)
-        accumulate(global, cIdx, cell.value ?? 0)
-      }
-
-      // Vorbonus: oberer Teil ≥ 63 Absolutpunkte
-      const upper = {}
-      for (const ci of UPPER_INDICES) {
-        if (cells[ci] != null) upper[ci] = { value: cells[ci].value ?? 0 }
-      }
-      if (calculateUpperAbsolutePoints(upper) >= 63) {
-        entry.bonusGames++
-        global.bonusGames++
+      for (const cells of sheets) {
+        addSheet(entry, cells)
+        addSheet(raw.__global, cells)
       }
     }
   }

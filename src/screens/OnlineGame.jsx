@@ -32,6 +32,16 @@ import { useRatingPreview } from '../lib/useRatingPreview'
 import RatingDelta from '../components/RatingDelta'
 import Spinner from '../components/Spinner'
 
+// Nur die gespielten Felder, ohne SUMME/TOTAL — so steht es in game_players.cells
+function playableCells(block = {}) {
+  return Object.fromEntries(
+    PLAYABLE_INDICES.filter((ci) => block[ci]).map((ci) => [
+      ci,
+      { value: block[ci].value, isKniffel: !!block[ci].isKniffel },
+    ]),
+  )
+}
+
 function refreshTotals(playerScores = {}) {
   const now = Date.now()
   return {
@@ -69,6 +79,7 @@ function BlockColumn({
   pIdx,
   armedIdx = null,
   canEdit = true,
+  isTurn = false,
 }) {
   return (
     <div
@@ -87,6 +98,7 @@ function BlockColumn({
         const entry = playerScores[realIdx]
         const isAuto = realIdx === 6 || realIdx === 14
         const isNext = realIdx === access.next
+        const isTurnCell = isTurn && isNext
         const isClickable =
           canEdit && !isAuto && (access.editable.has(realIdx) || Boolean(entry))
         const isArmed = realIdx === armedIdx
@@ -107,17 +119,24 @@ function BlockColumn({
               justifyContent: 'center',
               fontSize: 13,
               fontVariantNumeric: 'tabular-nums',
-              color: isNext ? 'var(--sheet-accent)' : 'var(--sheet-ink)',
+              color:
+                isTurnCell && !isArmed
+                  ? 'var(--turn-ink)'
+                  : isNext
+                    ? 'var(--sheet-accent)'
+                    : 'var(--sheet-ink)',
               background: isArmed
                 ? 'rgba(255,138,101,0.22)'
-                : isNext
+                : isTurnCell
+                  ? 'var(--turn)'
+                  : isNext
                   ? 'rgba(var(--primary-rgb),0.14)'
                   : isAuto
                     ? 'var(--sheet-sum)'
                     : 'var(--cell-fill)',
               borderBottom: '1px solid var(--sheet-rule)',
               cursor: isClickable ? 'pointer' : 'default',
-              fontWeight: isAuto ? 'bold' : 'normal',
+              fontWeight: isAuto || isTurnCell ? 'bold' : 'normal',
               opacity: entry ? 1 : isNext ? 1 : 0.3,
               WebkitTapHighlightColor: 'transparent',
               boxSizing: 'border-box',
@@ -153,6 +172,8 @@ export default function OnlineGame({ gameId, onExit }) {
 
   const { armed, requestEdit, disarm } = useArmedCell()
   const subRef = useRef(null)
+  const gameAreaRef = useRef(null)
+  const columnRefs = useRef({})
   const seenEffects = useRef(new Set())
   const prevScoresMap = useRef(new Map())
 
@@ -208,6 +229,20 @@ export default function OnlineGame({ gameId, onExit }) {
   const mySeat = myPlayer?.seat
   const currentPlayer = players.find((p) => p.seat === game?.current_turn)
   const isMyTurn = playing && mySeat != null && mySeat === game?.current_turn
+
+  // Extrem ist breit (drei Spalten je Spieler): bei jedem Zugwechsel die
+  // Spalte dessen, der dran ist, neben die Kategorie-Spalte holen.
+  const turnProfileId = playing ? currentPlayer?.profileId : null
+  useEffect(() => {
+    if (!isExtrem || !turnProfileId) return
+    const area = gameAreaRef.current
+    const col = columnRefs.current[turnProfileId]
+    if (!area || !col) return
+    const catWidth = area.querySelector('.categories-column')?.offsetWidth ?? 0
+    const delta =
+      col.getBoundingClientRect().left - area.getBoundingClientRect().left - catWidth
+    if (Math.abs(delta) > 2) area.scrollBy({ left: delta, behavior: 'smooth' })
+  }, [isExtrem, turnProfileId])
 
   // Scores für Normal-Modus gruppieren
   const scoresByPlayer = useMemo(() => {
@@ -635,6 +670,16 @@ export default function OnlineGame({ gameId, onExit }) {
         finalScores: totals,
         isWinners: totals.map((t) => t === max),
         kniffelCounts,
+        // Für die Kategorie-Statistik (Ø Chance usw.) — ohne Summenzeilen
+        cells: players.map((p) => {
+          const s = extremScores[p.profileId] || {}
+          return Object.fromEntries(
+            ['topDown', 'bottomUp', 'normal'].map((b) => [
+              b,
+              playableCells(s[b]),
+            ]),
+          )
+        }),
       }
     }
 
@@ -654,6 +699,7 @@ export default function OnlineGame({ gameId, onExit }) {
             (e) => e.isKniffel,
           ).length,
       ),
+      cells: players.map((p) => playableCells(scoresByPlayer[p.profileId])),
     }
   }
 
@@ -704,6 +750,17 @@ export default function OnlineGame({ gameId, onExit }) {
     active: game?.status === 'done',
     alreadySaved: true,
   })
+
+  // Zeilen, in denen der Spieler am Zug als Nächstes einträgt (↓ und ↑)
+  const turnBlocks = turnProfileId ? extremScores[turnProfileId] : null
+  const extremTurnRows = new Set(
+    isExtrem && turnBlocks
+      ? [
+          blockAccess(turnBlocks.topDown, 'down').next,
+          blockAccess(turnBlocks.bottomUp, 'up').next,
+        ].filter((ci) => ci != null)
+      : [],
+  )
 
   if (!game) {
     return (
@@ -912,7 +969,7 @@ export default function OnlineGame({ gameId, onExit }) {
         </div>
       )}
 
-      <div className="game-area">
+      <div className="game-area" ref={gameAreaRef}>
         {/* Kategorien-Spalte */}
         <div className="categories-column">
           {isExtrem ? (
@@ -941,7 +998,11 @@ export default function OnlineGame({ gameId, onExit }) {
                 KAT
               </div>
               {CATEGORIES.map((cat, i) => (
-                <div key={i} className="cat-cell" style={{ flex: 'none' }}>
+                <div
+                  key={i}
+                  className={`cat-cell${extremTurnRows.has(i) ? ' is-turn-row' : ''}`}
+                  style={{ flex: 'none' }}
+                >
                   {cat}
                 </div>
               ))}
@@ -971,16 +1032,19 @@ export default function OnlineGame({ gameId, onExit }) {
                 const accessBU = blockAccess(s.bottomUp, 'up')
                 const accessFree = blockAccess(s.normal, 'free')
                 const isMe = p.profileId === meId
+                const isTurn = p.profileId === turnProfileId
 
                 return (
                   <div
                     key={p.profileId}
+                    ref={(el) => (columnRefs.current[p.profileId] = el)}
                     style={{ display: 'flex', flexDirection: 'column' }}
                   >
                     <div
-                      className="sheet-head"
+                      className={`sheet-head${isTurn ? ' is-turn' : ''}`}
                       style={{ height: 36, fontSize: 12 }}
                     >
+                      {isTurn ? '▶ ' : ''}
                       {isMe ? `${p.name} (du)` : p.name} · {getExtremTotal(p.profileId)}
                     </div>
                     <div style={{ display: 'flex' }}>
@@ -993,6 +1057,7 @@ export default function OnlineGame({ gameId, onExit }) {
                         onTap={(_, c) => handleExtremTap('topDown', c)}
                         armedIdx={isMe ? armedForExtrem(p.profileId, 'topDown') : null}
                         canEdit={isMe}
+                        isTurn={isTurn}
                       />
                       <BlockColumn
                         label="↑"
@@ -1003,6 +1068,7 @@ export default function OnlineGame({ gameId, onExit }) {
                         onTap={(_, c) => handleExtremTap('bottomUp', c)}
                         armedIdx={isMe ? armedForExtrem(p.profileId, 'bottomUp') : null}
                         canEdit={isMe}
+                        isTurn={isTurn}
                       />
                       <BlockColumn
                         label="~"
@@ -1013,6 +1079,7 @@ export default function OnlineGame({ gameId, onExit }) {
                         onTap={(_, c) => handleExtremTap('normal', c)}
                         armedIdx={isMe ? armedForExtrem(p.profileId, 'normal') : null}
                         canEdit={isMe}
+                        isTurn={isTurn}
                       />
                     </div>
                   </div>

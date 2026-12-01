@@ -119,6 +119,27 @@
      Farben. */
   --kniffel-gold: #ffc400;  /* wie in der Kniffel-Feier */
   --armed: #ff8a65;         /* scharfe bzw. vorgemerkte Zelle */
+  /* Extrem: "hier bist du gerade" — wer dran ist und welche Zellen als
+     Nächstes kommen. Cyan, weil Gold (Kniffel), Koralle (scharf), Grün (Bonus)
+     und Lila (alles andere) schon belegt sind. Schrift darauf: --turn-ink,
+     12,1:1. */
+  --turn: #3ccfff;
+  --turn-rgb: 60, 207, 255;
+  --turn-ink: #04202b;
+}
+
+/* Kategorie-Zeile, in der der aktive Spieler als Nächstes einträgt */
+.cat-cell.is-turn-row {
+  color: var(--turn);
+  background: rgba(var(--turn-rgb), 0.16);
+  box-shadow: inset 3px 0 0 var(--turn);
+}
+
+/* Spaltenkopf des Spielers, der dran ist */
+.sheet-head.is-turn {
+  background: var(--turn);
+  color: var(--turn-ink);
+  font-weight: 700;
 }
 
 html, body, #root {

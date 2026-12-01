@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import ScoreInputModal from "../components/ScoreInputModal";
 import FriendCodeDialog from "../components/FriendCodeDialog";
 import PlayerLinkButtons from "../components/PlayerLinkButtons";
@@ -65,6 +65,7 @@ function BlockColumn({
   onTap,
   pIdx,
   armedIdx = null,
+  isTurn = false,
 }) {
   return (
     <div
@@ -83,6 +84,9 @@ function BlockColumn({
         const entry = playerScores[realIdx];
         const isAuto = realIdx === 6 || realIdx === 14;
         const isNext = realIdx === access.next;
+        // Nächste Zelle des Spielers, der dran ist: kräftig in Cyan. Bei den
+        // anderen bleibt sie dezent lila, sonst leuchtet der ganze Block.
+        const isTurnCell = isTurn && isNext;
         const isClickable = !isAuto && access.editable.has(realIdx);
         // Einmal angetippt, ein zweiter Tap ändert erst (lib/useArmedCell.js).
         const isArmed = realIdx === armedIdx;
@@ -105,17 +109,23 @@ function BlockColumn({
               fontVariantNumeric: "tabular-nums",
               // Scharf (Fehltipp-Schutz) und "hier geht es weiter" brauchen
               // zwei Farben. Koralle warnt, Lila weist.
-              color: isNext ? "var(--sheet-accent)" : "var(--sheet-ink)",
+              color: isTurnCell && !isArmed
+                ? "var(--turn-ink)"
+                : isNext
+                  ? "var(--sheet-accent)"
+                  : "var(--sheet-ink)",
               background: isArmed
                 ? "rgba(255,138,101,0.22)"
-                : isNext
+                : isTurnCell
+                  ? "var(--turn)"
+                  : isNext
                   ? "rgba(var(--primary-rgb),0.14)"
                   : isAuto
                     ? "var(--sheet-sum)"
                     : "var(--cell-fill)",
               borderBottom: "1px solid var(--sheet-rule)",
               cursor: isClickable ? "pointer" : "default",
-              fontWeight: isAuto ? "bold" : "normal",
+              fontWeight: isAuto || isTurnCell ? "bold" : "normal",
               opacity: entry ? 1 : isNext ? 1 : 0.3,
               WebkitTapHighlightColor: "transparent",
               boxSizing: "border-box", // ← NEU
@@ -154,7 +164,49 @@ export default function KniffelExtrem({ onExit }) {
   // Fehltipp-Schutz für schon gefüllte Zellen (siehe lib/useArmedCell.js).
   const { armed, requestEdit, disarm } = useArmedCell();
 
+  // --- Wer ist dran? ---------------------------------------------------------
+  // Ein neu gefüllter Eintrag ist ein Zug: danach ist der nächste Spieler dran,
+  // und das Blatt scrollt zu dessen Spalte. Korrekturen schalten nicht weiter.
+  // Beim Durchklicken (z. B. FH: Punkte → gestrichen → leer) wartet der Wechsel
+  // kurz, sonst wäre die Spalte schon weg, bevor man fertig getippt hat.
+  const [turn, setTurn] = useState(0);
+  const advanceTimer = useRef(null);
+  const advanceFor = useRef(null); // pIdx, dessen Zug gerade "auslaufen" darf
+  const gameAreaRef = useRef(null);
+  const columnRefs = useRef([]);
+
+  function cancelAdvance() {
+    clearTimeout(advanceTimer.current);
+    advanceTimer.current = null;
+    advanceFor.current = null;
+  }
+
+  function scheduleAdvance(pIdx, delay) {
+    cancelAdvance();
+    advanceFor.current = pIdx;
+    advanceTimer.current = setTimeout(() => {
+      advanceTimer.current = null;
+      advanceFor.current = null;
+      setTurn(players.length ? (pIdx + 1) % players.length : 0);
+    }, delay);
+  }
+
+  useEffect(() => () => clearTimeout(advanceTimer.current), []);
+
+  // Spalte des Spielers, der dran ist, neben die Kategorie-Spalte holen.
+  useEffect(() => {
+    if (phase !== "game") return;
+    const area = gameAreaRef.current;
+    const col = columnRefs.current[turn];
+    if (!area || !col) return;
+    const catWidth = area.querySelector(".categories-column")?.offsetWidth ?? 0;
+    const delta =
+      col.getBoundingClientRect().left - area.getBoundingClientRect().left - catWidth;
+    if (Math.abs(delta) > 2) area.scrollBy({ left: delta, behavior: "smooth" });
+  }, [turn, phase]);
+
   function handleUndo() {
+    cancelAdvance();
     disarm();
     undo();
   }
@@ -207,6 +259,7 @@ export default function KniffelExtrem({ onExit }) {
   }
 
   function updateScore(pIdx, block, cIdx, value, isKniffel = false) {
+    if (!scores[pIdx]?.[block]?.[cIdx]) scheduleAdvance(pIdx, 400);
     setScores((prev) => {
       const blockScores = {
         ...prev[pIdx][block],
@@ -238,6 +291,12 @@ export default function KniffelExtrem({ onExit }) {
     // Außerhalb des Updaters, sonst feuert die Streich-Animation im StrictMode
     // doppelt.
     const cellKey = `${pIdx}:${block}:${cIdx}`;
+    if (step.kind !== "set") {
+      // Wieder geleert -> doch kein Zug
+      if (advanceFor.current === pIdx) cancelAdvance();
+    } else if (!prev || advanceFor.current === pIdx) {
+      scheduleAdvance(pIdx, 1500);
+    }
     if (step.kind === "set" && isStruck(cIdx, step.entry)) {
       armStrike(cellKey, {
         cIdx,
@@ -259,6 +318,7 @@ export default function KniffelExtrem({ onExit }) {
   }
 
   function removeScore(pIdx, block, cIdx) {
+    if (advanceFor.current === pIdx) cancelAdvance();
     setScores((prev) => {
       const blockScores = { ...prev[pIdx][block] };
       delete blockScores[cIdx];
@@ -296,6 +356,22 @@ export default function KniffelExtrem({ onExit }) {
         0,
       );
     });
+    // Die drei Blöcke je Spieler für die Kategorie-Statistik (Ø Chance usw.),
+    // ohne die abgeleiteten Summen.
+    const cells = players.map((_, pIdx) => {
+      const s = scores[pIdx] || {};
+      return Object.fromEntries(
+        ["topDown", "bottomUp", "normal"].map((block) => [
+          block,
+          Object.fromEntries(
+            PLAYABLE_INDICES.filter((ci) => s[block]?.[ci]).map((ci) => [
+              ci,
+              { value: s[block][ci].value, isKniffel: !!s[block][ci].isKniffel },
+            ]),
+          ),
+        ]),
+      );
+    });
     return {
       mode: "extrem",
       players,
@@ -303,6 +379,7 @@ export default function KniffelExtrem({ onExit }) {
       finalScores: totals,
       isWinners: totals.map((t) => t === max),
       kniffelCounts,
+      cells,
     };
   }
 
@@ -329,6 +406,8 @@ export default function KniffelExtrem({ onExit }) {
         Object.fromEntries(players.map((_, i) => [i, emptyBlocks()])),
         "reset",
       );
+      cancelAdvance();
+      setTurn(0);
       setShowResult(false);
     } finally {
       setSaving(false);
@@ -339,6 +418,8 @@ export default function KniffelExtrem({ onExit }) {
     setPlayers([]);
     setIdentities([]);
     setScores({}, "reset");
+    cancelAdvance();
+    setTurn(0);
     setPhase("setup");
     setShowResult(false);
     setRestartDialog(false);
@@ -581,6 +662,17 @@ export default function KniffelExtrem({ onExit }) {
   }
 
   // Game Phase
+  // Zeilen, in denen der Spieler am Zug als Nächstes einträgt (↓ und ↑).
+  const turnScores = scores[turn];
+  const turnRows = new Set(
+    turnScores
+      ? [
+          blockAccess(turnScores.topDown, "down").next,
+          blockAccess(turnScores.bottomUp, "up").next,
+        ].filter((ci) => ci != null)
+      : [],
+  );
+
   return (
     <div className="app">
       <div className="app-bar" style={{ fontSize: 14 }}>
@@ -614,7 +706,7 @@ export default function KniffelExtrem({ onExit }) {
         </button>
       </div>
 
-      <div className="game-area">
+      <div className="game-area" ref={gameAreaRef}>
         <div className="categories-column">
           {/* zwei Kopfzeilen (36+36) — passend zu Spielername + Block-Label (↓ ↑ ~) */}
           <div
@@ -641,7 +733,11 @@ export default function KniffelExtrem({ onExit }) {
             KAT
           </div>
           {CATS_NORMAL.map((cat, i) => (
-            <div key={i} className="cat-cell" style={{ flex: "none" }}>
+            <div
+              key={i}
+              className={`cat-cell${turnRows.has(i) ? " is-turn-row" : ""}`}
+              style={{ flex: "none" }}
+            >
               {cat}
             </div>
           ))}
@@ -650,6 +746,7 @@ export default function KniffelExtrem({ onExit }) {
         <div className="players-area">
           {players.map((name, pIdx) => {
             const s = scores[pIdx];
+            const isTurn = pIdx === turn;
             const accessTD = blockAccess(s.topDown, "down");
             const accessBU = blockAccess(s.bottomUp, "up");
             const accessFree = blockAccess(s.normal, "free");
@@ -657,12 +754,19 @@ export default function KniffelExtrem({ onExit }) {
             return (
               <div
                 key={pIdx}
+                ref={(el) => (columnRefs.current[pIdx] = el)}
                 style={{ display: "flex", flexDirection: "column" }}
               >
+                {/* Antippen setzt den Zug von Hand (falls mal jemand aussetzt) */}
                 <div
-                  className="sheet-head"
-                  style={{ height: 36, fontSize: 12 }}
+                  className={`sheet-head${isTurn ? " is-turn" : ""}`}
+                  style={{ height: 36, fontSize: 12, cursor: "pointer" }}
+                  onClick={() => {
+                    cancelAdvance();
+                    setTurn(pIdx);
+                  }}
                 >
+                  {isTurn ? "▶ " : ""}
                   {name} · {getTotal(pIdx)}
                 </div>
                 <div style={{ display: "flex" }}>
@@ -674,6 +778,7 @@ export default function KniffelExtrem({ onExit }) {
                     access={accessTD}
                     onTap={(p, c) => handleTap(p, "topDown", c)}
                     armedIdx={armedFor(pIdx, "topDown")}
+                    isTurn={isTurn}
                   />
                   <BlockColumn
                     label="↑"
@@ -683,6 +788,7 @@ export default function KniffelExtrem({ onExit }) {
                     access={accessBU}
                     onTap={(p, c) => handleTap(p, "bottomUp", c)}
                     armedIdx={armedFor(pIdx, "bottomUp")}
+                    isTurn={isTurn}
                   />
                   <BlockColumn
                     label="~"
@@ -692,6 +798,7 @@ export default function KniffelExtrem({ onExit }) {
                     access={accessFree}
                     onTap={(p, c) => handleTap(p, "normal", c)}
                     armedIdx={armedFor(pIdx, "normal")}
+                    isTurn={isTurn}
                   />
                 </div>
               </div>

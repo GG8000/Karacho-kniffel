@@ -1,4 +1,10 @@
-import { getHistory, clearHistory } from '../storage'
+import {
+  getHistory,
+  clearHistory,
+  syncPending,
+  getSyncStatus,
+  onSaveEvent,
+} from '../storage'
 import { useAuth } from '../auth/AuthContext'
 import { useEffect, useMemo, useState } from 'react'
 import { computeStats, keyOf } from '../logic/stats'
@@ -56,19 +62,47 @@ export default function Statistics({ onBack }) {
   const [hideKey, setHideKey] = useState(null)
   const [ruleError, setRuleError] = useState(null)
 
+  // Synchronisation: erst Ausstehendes hochladen, dann frisch aus der Cloud
+  // laden. Läuft beim Öffnen, wenn die App wieder in den Vordergrund kommt und
+  // nach jedem Speichern — so zeigt ein Gerät auch Spiele, die gerade auf dem
+  // anderen dazugekommen sind, ohne die Statistik neu öffnen zu müssen.
+  const [sync, setSync] = useState({ loggedIn: false, pending: 0, error: null })
+  const [syncing, setSyncing] = useState(false)
+  const [reloadTick, setReloadTick] = useState(0)
+
   useEffect(() => {
     let cancelled = false
-    Promise.all([getHistory(), loadStatRules()])
-      .then(([h, r]) => {
+    setSyncing(true)
+    syncPending()
+      .catch(() => {})
+      .then(() => Promise.all([getHistory(), loadStatRules(), getSyncStatus()]))
+      .then(([h, r, st]) => {
         if (cancelled) return
         setHistory(h)
         setRules(r)
+        setSync(st)
       })
       .catch(() => {
-        if (!cancelled) setHistory([])
+        if (!cancelled) setHistory((prev) => prev ?? [])
+      })
+      .finally(() => {
+        if (!cancelled) setSyncing(false)
       })
     return () => {
       cancelled = true
+    }
+  }, [reloadTick])
+
+  useEffect(() => {
+    const bump = () => setReloadTick((t) => t + 1)
+    const onVisible = () => document.visibilityState === 'visible' && bump()
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', bump)
+    const off = onSaveEvent(bump)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', bump)
+      off()
     }
   }, [])
 
@@ -207,6 +241,44 @@ export default function Statistics({ onBack }) {
         📊 STATISTIKEN
         <div style={{ width: 40 }} />
       </div>
+
+      {/* Spiele, die nur auf diesem Gerät liegen, fehlen auf jedem anderen */}
+      {sync.loggedIn && sync.pending > 0 && (
+        <div
+          style={{
+            margin: '10px 16px 0',
+            padding: '8px 12px',
+            borderRadius: 'var(--radius-sm)',
+            background: 'rgba(255,138,101,0.14)',
+            border: '1px solid rgba(255,138,101,0.4)',
+            fontSize: 12,
+            color: 'var(--text-dim)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            flexWrap: 'wrap',
+          }}
+        >
+          <span style={{ flex: 1, minWidth: 180 }}>
+            ☁️ {sync.pending}{' '}
+            {sync.pending === 1 ? 'Spiel ist' : 'Spiele sind'} nur auf diesem
+            Gerät und fehlen auf deinen anderen.
+            {sync.error && (
+              <span style={{ display: 'block', color: 'var(--danger-ink)' }}>
+                Fehler: {sync.error}
+              </span>
+            )}
+          </span>
+          <button
+            className="btn-outline"
+            style={{ padding: '6px 12px', fontSize: 12 }}
+            disabled={syncing}
+            onClick={() => setReloadTick((t) => t + 1)}
+          >
+            {syncing ? 'Lädt…' : 'Jetzt hochladen'}
+          </button>
+        </div>
+      )}
 
       {/* Tabs (nur in der Übersicht) */}
       {!selectedPlayer && (

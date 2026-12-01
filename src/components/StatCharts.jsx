@@ -315,15 +315,15 @@ function CatRow({ label, cat }) {
 export function CategoryStatsView({ stat }) {
   if (!stat || !stat.gamesWithCells)
     return (
-      <Empty text="Noch keine Kategorie-Daten — wird ab den nächsten Normal-Spielen gefüllt." />
+      <Empty text="Noch keine Kategorie-Daten — wird ab den nächsten Spielen gefüllt." />
     )
   const cats = stat.cats
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ color: MUTED, fontSize: 12 }}>
         Aus {stat.gamesWithCells}{' '}
-        {stat.gamesWithCells === 1 ? 'Spiel' : 'Spielen'} · Vorbonus in{' '}
-        {pct(stat.bonusRate)} der Spiele
+        {stat.gamesWithCells === 1 ? 'Block' : 'Blöcken'} (Extrem zählt je
+        Spalte) · Vorbonus in {pct(stat.bonusRate)}
       </div>
       {CAT_ORDER.filter((ci) => cats[ci]).map((ci) => (
         <CatRow key={ci} label={CAT_LABEL[ci]} cat={cats[ci]} />
@@ -449,7 +449,7 @@ export function OrderStatsView({ stat }) {
 
   if (!stat || !stat.gamesWithOrder)
     return (
-      <Empty text="Noch keine Reihenfolge-Daten — wird ab den nächsten Normal-Spielen gefüllt." />
+      <Empty text="Noch keine Reihenfolge-Daten — wird ab den nächsten Spielen gefüllt." />
     )
 
   const duel = pairRate(stat, a, b)

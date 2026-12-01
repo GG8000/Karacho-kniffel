@@ -17,6 +17,7 @@ import { useScoresHistory } from "../lib/useScoresHistory";
 import { saveGame, toParticipants } from "../storage";
 import { useRatingPreview } from "../lib/useRatingPreview";
 import RatingDelta from "../components/RatingDelta";
+import { useShowTotals, TOTAL_ROWS } from "../lib/liveTotals";
 
 function refreshTotals(playerScores) {
   const now = Date.now();
@@ -28,6 +29,7 @@ function refreshTotals(playerScores) {
 }
 
 export default function LuckyScoreGame({ onExit }) {
+  const showTotals = useShowTotals();
   const { profile } = useAuth();
   const [phase, setPhase] = useState("setup"); // setup | game | result
   const [players, setPlayers] = useState([]);
@@ -464,11 +466,13 @@ export default function LuckyScoreGame({ onExit }) {
       <div className="game-area">
         <div className="categories-column">
           <div className="cat-header">KAT</div>
-          {CATEGORIES.map((cat, i) => (
-            <div key={i} className="cat-cell">
-              {cat}
-            </div>
-          ))}
+          {CATEGORIES.map((cat, i) =>
+            showTotals || !TOTAL_ROWS.has(i) ? (
+              <div key={i} className="cat-cell">
+                {cat}
+              </div>
+            ) : null,
+          )}
         </div>
         <div className="players-area">
           {players.map((name, pIdx) => (

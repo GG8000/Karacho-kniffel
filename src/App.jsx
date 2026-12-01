@@ -43,6 +43,7 @@ import RatingDelta from "./components/RatingDelta";
 import { pathForState, screenForPath, isTransientPath } from "./lib/analytics";
 import { startSessionTracking } from "./lib/geoSession";
 import Spinner from "./components/Spinner";
+import { useShowTotals, TOTAL_ROWS } from "./lib/liveTotals";
 import LaunchSplash from "./components/LaunchSplash";
 import "./App.css";
 
@@ -68,6 +69,7 @@ function refreshTotals(playerScores) {
 }
 
 export default function App() {
+  const showTotals = useShowTotals();
   const {
     loading: authLoading,
     isLoggedIn,
@@ -640,11 +642,13 @@ export default function App() {
       <div className="game-area">
         <div className="categories-column">
           <div className="cat-header">KAT</div>
-          {CATEGORIES.map((cat, i) => (
-            <div key={i} className="cat-cell">
-              {cat}
-            </div>
-          ))}
+          {CATEGORIES.map((cat, i) =>
+            showTotals || !TOTAL_ROWS.has(i) ? (
+              <div key={i} className="cat-cell">
+                {cat}
+              </div>
+            ) : null,
+          )}
         </div>
 
         <div className="players-area">

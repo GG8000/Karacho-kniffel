@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext'
 import { listFriends, removeFriend } from '../auth/friends'
 import FriendCodeDialog from '../components/FriendCodeDialog'
 import Spinner from '../components/Spinner'
+import { useShowTotals, setShowTotals } from '../lib/liveTotals'
 import {
   isOptedOut,
   setOptedOut,
@@ -31,6 +32,7 @@ export default function Profile({ onBack }) {
   const [loadingFriends, setLoadingFriends] = useState(true)
   const [addFriendOpen, setAddFriendOpen] = useState(false)
   const [geoOn, setGeoOn] = useState(() => !isOptedOut())
+  const showTotals = useShowTotals()
   const [forgetDialog, setForgetDialog] = useState(false)
   const [forgetting, setForgetting] = useState(false)
   const [forgotten, setForgotten] = useState(false)
@@ -446,6 +448,78 @@ export default function Profile({ onBack }) {
             )}
           </>
         )}
+
+        {/* Spiel-Einstellungen — wie Datenschutz pro Gerät und auch für Gäste */}
+        <div style={{ width: '100%', maxWidth: 340, marginTop: 8 }}>
+          <div
+            style={{
+              color: 'var(--text-faint)',
+              fontSize: 12,
+              letterSpacing: 1,
+              marginBottom: 6,
+            }}
+          >
+            SPIEL
+          </div>
+
+          <button
+            role="switch"
+            aria-checked={showTotals}
+            onClick={() => setShowTotals(!showTotals)}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              background: 'rgba(255,255,255,0.06)',
+              border: 'none',
+              borderRadius: 'var(--radius-md)',
+              padding: '14px 16px',
+              color: 'white',
+              textAlign: 'left',
+              cursor: 'pointer',
+            }}
+          >
+            <span style={{ flex: 1, fontSize: 15 }}>Punkte live anzeigen</span>
+            <span
+              style={{
+                width: 40,
+                height: 22,
+                borderRadius: 11,
+                background: showTotals ? 'var(--primary)' : 'rgba(255,255,255,0.15)',
+                position: 'relative',
+                flexShrink: 0,
+                transition: 'background 0.15s',
+              }}
+            >
+              <span
+                style={{
+                  position: 'absolute',
+                  top: 3,
+                  left: showTotals ? 21 : 3,
+                  width: 16,
+                  height: 16,
+                  borderRadius: 'var(--radius-sm)',
+                  background: 'white',
+                  transition: 'left 0.15s',
+                }}
+              />
+            </span>
+          </button>
+
+          <div
+            style={{
+              color: 'var(--text-faint)',
+              fontSize: 12,
+              lineHeight: 1.5,
+              marginTop: 8,
+            }}
+          >
+            {showTotals
+              ? 'SUMME und TOTAL laufen während des Spiels im Block mit.'
+              : 'SUMME und TOTAL sind aus dem Block entfernt — die Punkte gibt es erst in der Auswertung. Gilt für dieses Gerät, auch online.'}
+          </div>
+        </div>
 
         {/* Datenschutz — bewusst außerhalb des isLoggedIn-Zweigs: gezählt wird
             das Gerät, nicht das Konto, also müssen auch Gäste hier abschalten

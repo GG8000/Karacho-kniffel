@@ -1,9 +1,12 @@
 import { useRef } from 'react'
 import { calculateUpperAbsolutePoints } from '../logic/calculator'
 import { formatCell } from '../logic/kniffel'
+import { useShowTotals } from '../lib/liveTotals'
 
 export default function PlayerColumn({ pIdx, name, categories, playerScores, onTap, onLongPress, onRemove, canEdit = true, pendingCIdx = null, armedCIdx = null }) {
   const absolutePoints = calculateUpperAbsolutePoints(playerScores)
+  // Einstellung "Punkte live anzeigen" aus -> SUMME/TOTAL gar nicht erst zeigen
+  const showTotals = useShowTotals()
 
   // Langer Druck streicht die Zelle; der Klick, der danach noch folgt, wird
   // verschluckt, sonst würde er den Zyklus gleich weiterschalten.
@@ -64,6 +67,7 @@ export default function PlayerColumn({ pIdx, name, categories, playerScores, onT
         const isUpperSum = cat === 'SUMME'
         const isTotalRow = cat === 'TOTAL'
         const isSumRow = isUpperSum || isTotalRow
+        if (isSumRow && !showTotals) return null
         const isUpperDice = cIdx >= 0 && cIdx <= 5
         const entry = playerScores[cIdx]
         const hasUpperEntry = isUpperDice && !!entry

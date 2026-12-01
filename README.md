@@ -146,6 +146,13 @@ nicht) und `GEO_DEV_CITY=<Stadt>`, weil die Geo-Header nur auf Vercel ankommen.
   Bestätigung), und im Online-Modus feuert jetzt auch die Feier erst mit „Zug
   bestätigen" statt beim Antippen — wie die Streichung.
 
+- [x] **Punkte erst in der Auswertung** — Profil → SPIEL → „Punkte live
+  anzeigen". Aus nimmt SUMME und TOTAL aus dem Block (alle vier Modi) und die
+  Summe aus den Extrem-Spaltenköpfen; die Punkte gibt es dann erst in der
+  Auswertung. Pro Gerät (`lib/liveTotals.js`), online entscheidet also jeder
+  für seinen eigenen Bildschirm. Die Spalten lesen die Einstellung selbst per
+  Hook, damit sie nicht durch vier Screens gereicht werden muss.
+
 Nebenbei repariert: der freie Block („~") in Kniffel Extrem war nie anklickbar
 (`nextAllowed={null}` konnte nie `=== realIdx` sein), und eine durchgeklickte
 Zelle wäre dort nach dem ersten Tap sofort gesperrt gewesen — editierbar sind

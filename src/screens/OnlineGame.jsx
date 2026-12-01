@@ -31,6 +31,7 @@ import { saveGame, toParticipants } from '../storage'
 import { useRatingPreview } from '../lib/useRatingPreview'
 import RatingDelta from '../components/RatingDelta'
 import Spinner from '../components/Spinner'
+import { useShowTotals, TOTAL_ROWS } from '../lib/liveTotals'
 
 // Nur die gespielten Felder, ohne SUMME/TOTAL — so steht es in game_players.cells
 function playableCells(block = {}) {
@@ -81,6 +82,7 @@ function BlockColumn({
   canEdit = true,
   isTurn = false,
 }) {
+  const showTotals = useShowTotals()
   return (
     <div
       style={{
@@ -97,6 +99,7 @@ function BlockColumn({
         const realIdx = categories.indexOf(cat)
         const entry = playerScores[realIdx]
         const isAuto = realIdx === 6 || realIdx === 14
+        if (isAuto && !showTotals) return null
         const isNext = realIdx === access.next
         const isTurnCell = isTurn && isNext
         const isClickable =
@@ -159,6 +162,7 @@ function BlockColumn({
 }
 
 export default function OnlineGame({ gameId, onExit }) {
+  const showTotals = useShowTotals()
   const { profile } = useAuth()
   const meId = profile?.id
   const [game, setGame] = useState(null)
@@ -997,24 +1001,28 @@ export default function OnlineGame({ gameId, onExit }) {
               >
                 KAT
               </div>
-              {CATEGORIES.map((cat, i) => (
-                <div
-                  key={i}
-                  className={`cat-cell${extremTurnRows.has(i) ? ' is-turn-row' : ''}`}
-                  style={{ flex: 'none' }}
-                >
-                  {cat}
-                </div>
-              ))}
+              {CATEGORIES.map((cat, i) =>
+                showTotals || !TOTAL_ROWS.has(i) ? (
+                  <div
+                    key={i}
+                    className={`cat-cell${extremTurnRows.has(i) ? ' is-turn-row' : ''}`}
+                    style={{ flex: 'none' }}
+                  >
+                    {cat}
+                  </div>
+                ) : null,
+              )}
             </>
           ) : (
             <>
               <div className="cat-header">KAT</div>
-              {CATEGORIES.map((cat, i) => (
-                <div key={i} className="cat-cell">
-                  {cat}
-                </div>
-              ))}
+              {CATEGORIES.map((cat, i) =>
+                showTotals || !TOTAL_ROWS.has(i) ? (
+                  <div key={i} className="cat-cell">
+                    {cat}
+                  </div>
+                ) : null,
+              )}
             </>
           )}
         </div>
@@ -1045,7 +1053,8 @@ export default function OnlineGame({ gameId, onExit }) {
                       style={{ height: 36, fontSize: 12 }}
                     >
                       {isTurn ? '▶ ' : ''}
-                      {isMe ? `${p.name} (du)` : p.name} · {getExtremTotal(p.profileId)}
+                      {isMe ? `${p.name} (du)` : p.name}
+                      {showTotals ? ` · ${getExtremTotal(p.profileId)}` : ''}
                     </div>
                     <div style={{ display: 'flex' }}>
                       <BlockColumn

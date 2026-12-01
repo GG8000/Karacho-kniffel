@@ -297,7 +297,61 @@ async function fetchCloudGames() {
   return games
 }
 
-export async function getHistory() {
+// --- Stichtag der Statistik ------------------------------------------------
+//
+// Ein "Reset für alle": In sql/stats_since.sql steht, ab wann Spiele zählen.
+// Gelöscht wird nichts, ältere Spiele blendet getHistory() nur aus.
+//
+// Lokal gemerkt, damit der Stichtag auch offline gilt. Fehlt die Tabelle
+// (SQL noch nicht ausgeführt) oder die Zeile, zählt alles wie bisher.
+const SINCE_KEY = 'kniffel-stats-since-v1'
+const SINCE_TTL = 60_000
+let sinceCache = null
+
+function readSinceCache() {
+  try {
+    const v = localStorage.getItem(SINCE_KEY)
+    return v ? Number(v) || 0 : 0
+  } catch {
+    return 0
+  }
+}
+
+async function fetchStatsSince() {
+  if (!isSupabaseConfigured) return 0
+  try {
+    const { data, error } = await supabase
+      .from('app_config')
+      .select('value')
+      .eq('key', 'stats_since')
+      .maybeSingle()
+    if (error) throw error
+    const since = data?.value ? Date.parse(data.value) || 0 : 0
+    try {
+      if (since) localStorage.setItem(SINCE_KEY, String(since))
+      else localStorage.removeItem(SINCE_KEY)
+    } catch {
+      // Privatmodus — dann eben nur online
+    }
+    return since
+  } catch {
+    // offline -> zuletzt bekannter Stichtag
+    return readSinceCache()
+  }
+}
+
+// Zeitpunkt (ms) ab dem Spiele zählen, 0 = alle.
+export function getStatsSince() {
+  if (sinceCache && Date.now() - sinceCache.at < SINCE_TTL) return sinceCache.promise
+  const promise = fetchStatsSince()
+  sinceCache = { at: Date.now(), promise }
+  return promise
+}
+
+// all: true -> auch Spiele vor dem Stichtag. Für alles, was keine Wertung ist
+// (Slider-Vorschläge, schon-gespielt-Namen) — die sollen nicht mit
+// zurückgesetzt werden.
+export async function getHistory({ all = false } = {}) {
   const uid = await currentUserId()
   let games = []
   try {
@@ -315,7 +369,11 @@ export async function getHistory() {
       playedAt: g.playedAt,
       participants: g.participants,
     }))
-  return [...games, ...local]
+  const history = [...games, ...local]
+  if (all) return history
+  const since = await getStatsSince()
+  if (!since) return history
+  return history.filter((g) => (Date.parse(g.playedAt ?? '') || 0) >= since)
 }
 
 function keyOf(p) {
@@ -471,7 +529,7 @@ export async function getKnownPlayers() {
 }
 
 async function buildKnownPlayers() {
-  const games = await getHistory()
+  const games = await getHistory({ all: true })
   const byKey = new Map()
 
   for (const game of games) {

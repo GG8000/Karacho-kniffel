@@ -3,6 +3,7 @@ import {
   clearHistory,
   syncPending,
   getSyncStatus,
+  getStatsSince,
   onSaveEvent,
 } from '../storage'
 import { useAuth } from '../auth/AuthContext'
@@ -33,7 +34,7 @@ import {
   mergePlayer,
 } from '../lib/statRules'
 import Spinner from '../components/Spinner'
-import { t, tn } from '../i18n'
+import { t, tn, locale } from '../i18n'
 
 const MEDALS = ['🥇', '🥈', '🥉']
 
@@ -80,6 +81,8 @@ export default function Statistics({ onBack }) {
   // anderen dazugekommen sind, ohne die Statistik neu öffnen zu müssen.
   const [sync, setSync] = useState({ loggedIn: false, pending: 0, error: null })
   const [syncing, setSyncing] = useState(false)
+  // Stichtag (sql/stats_since.sql): ältere Spiele zählen nicht mehr. 0 = alle.
+  const [statsSince, setStatsSince] = useState(0)
   const [reloadTick, setReloadTick] = useState(0)
 
   useEffect(() => {
@@ -87,12 +90,15 @@ export default function Statistics({ onBack }) {
     setSyncing(true)
     syncPending()
       .catch(() => {})
-      .then(() => Promise.all([getHistory(), loadStatRules(), getSyncStatus()]))
-      .then(([h, r, st]) => {
+      .then(() =>
+        Promise.all([getHistory(), loadStatRules(), getSyncStatus(), getStatsSince()]),
+      )
+      .then(([h, r, st, since]) => {
         if (cancelled) return
         setHistory(h)
         setRules(r)
         setSync(st)
+        setStatsSince(since)
       })
       .catch(() => {
         if (!cancelled) setHistory((prev) => prev ?? [])
@@ -281,6 +287,29 @@ export default function Statistics({ onBack }) {
         📊 {t('STATISTIKEN')}
         <div style={{ width: 40 }} />
       </div>
+
+      {/* Stichtag: zeigt, dass ältere Spiele bewusst nicht mehr zählen */}
+      {statsSince > 0 && (
+        <div
+          style={{
+            margin: '10px 16px 0',
+            fontSize: 12,
+            color: 'var(--text-faint)',
+            textAlign: 'center',
+          }}
+        >
+          🔄{' '}
+          {t('Gezählt wird seit {date}', {
+            date: new Date(statsSince).toLocaleString(locale(), {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+            }),
+          })}
+        </div>
+      )}
 
       {/* Spiele, die nur auf diesem Gerät liegen, fehlen auf jedem anderen */}
       {sync.loggedIn && sync.pending > 0 && (

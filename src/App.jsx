@@ -143,7 +143,7 @@ export default function App() {
 
   // Typische Werte aus der Historie laden — Grundlage der smarten Slider-Defaults.
   function refreshTypical() {
-    getHistory()
+    getHistory({ all: true })
       .then((h) => setTypical(computeTypicalValues(h)))
       .catch(() => {});
   }

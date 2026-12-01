@@ -1,5 +1,14 @@
 [
   {
+    "date": "2026-12-01T23:05:00+01:00",
+    "items": [
+      "Neustart der Statistik: Rangliste, Rating und Durchschnitte zählen ab jetzt für alle neu. Die alten Spiele bleiben gespeichert, werden aber nicht mehr mitgezählt."
+    ],
+    "en": [
+      "Fresh start for the statistics: leaderboard, rating and averages are counted anew for everyone from now on. Old games stay stored but are no longer counted."
+    ]
+  },
+  {
     "date": "2026-12-01T22:56:00+01:00",
     "items": [
       "Live-Punkte getrennt einstellbar: SUMME (oben) und TOTAL (unten) lassen sich unter 👤 Konto → Spiel einzeln aus- und einschalten."

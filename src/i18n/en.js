@@ -558,4 +558,5 @@ export default {
   "SUMME (oben) live anzeigen": "Show SUM (upper) live",
   "TOTAL (unten) live anzeigen": "Show TOTAL (lower) live",
   "Ausgeschaltete Zeilen fehlen im Block — die Punkte gibt es erst in der Auswertung. Gilt für dieses Gerät, auch online.": "Rows switched off are hidden from the scorecard — points are revealed in the results. Applies to this device, online too.",
+  "Gezählt wird seit {date}": "Counting since {date}",
 }

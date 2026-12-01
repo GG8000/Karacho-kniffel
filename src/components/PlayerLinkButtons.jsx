@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import FriendsPicker from './FriendsPicker'
+import { t } from '../i18n'
 
 // "Ich"-, "Freunde"- und "Freund-Code"-Buttons für die Spieler-Auswahl.
 // Füllt den Namen vor und merkt den Account vor; hinzugefügt wird erst mit dem
@@ -29,7 +30,7 @@ export default function PlayerLinkButtons({
               onPrefill({ id: profile.id, display_name: profile.display_name })
             }
           >
-            ＋ Ich
+            ＋ {t('Ich')}
           </button>
         )}
         <button
@@ -37,7 +38,7 @@ export default function PlayerLinkButtons({
           style={style}
           onClick={() => setPicking(true)}
         >
-          👥 Freunde
+          👥 {t('Freunde')}
         </button>
         <button className="btn-outline" style={style} onClick={onFriend}>
           ＋ Code

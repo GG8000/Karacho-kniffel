@@ -3,6 +3,7 @@ import { findProfileByHandle, addFriend } from '../auth/friends'
 import { parseScannedHandle } from '../lib/handle'
 import QrScanner from './QrScanner'
 import Spinner from './Spinner'
+import { t } from '../i18n'
 
 // Sucht einen Mitspieler per Freund-Code (getippt oder per QR gescannt) und
 // gibt sein Profil zurück. Wird von allen drei Spielmodi genutzt.
@@ -20,12 +21,12 @@ export default function FriendCodeDialog({ onClose, onResolve, takenIds = [] }) 
     try {
       const profile = await findProfileByHandle(value)
       if (!profile) {
-        setError('Kein Spieler mit diesem Code gefunden.')
+        setError(t('Kein Spieler mit diesem Code gefunden.'))
         setBusy(false)
         return
       }
       if (takenIds.includes(profile.id)) {
-        setError(`${profile.display_name} ist schon dabei.`)
+        setError(t('{name} ist schon dabei.', { name: profile.display_name }))
         setBusy(false)
         return
       }
@@ -34,7 +35,7 @@ export default function FriendCodeDialog({ onClose, onResolve, takenIds = [] }) 
       onResolve(profile)
       onClose()
     } catch (e) {
-      setError(e.message ?? 'Suche fehlgeschlagen.')
+      setError(e.message ?? t('Suche fehlgeschlagen.'))
       setBusy(false)
     }
   }
@@ -56,11 +57,9 @@ export default function FriendCodeDialog({ onClose, onResolve, takenIds = [] }) 
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <div className="dialog">
-        <div className="dialog-title">Freund per Code</div>
+        <div className="dialog-title">{t('Freund per Code')}</div>
         <div style={{ color: 'var(--text-dim)', fontSize: 13 }}>
-          Scanne den QR-Code deines Freundes oder tippe den Code (aus 👤 Konto).
-          Verknüpfte Spieler bekommen das Spiel auf ihre eigene Statistik — auf
-          ihrem eigenen Handy.
+          {t('Scanne den QR-Code deines Freundes oder tippe den Code (aus 👤 Konto). Verknüpfte Spieler bekommen das Spiel auf ihre eigene Statistik — auf ihrem eigenen Handy.')}
         </div>
 
         <button
@@ -71,12 +70,12 @@ export default function FriendCodeDialog({ onClose, onResolve, takenIds = [] }) 
             setScanning(true)
           }}
         >
-          📷 QR-Code scannen
+          📷 {t('QR-Code scannen')}
         </button>
 
         <input
           className="dialog-input"
-          placeholder="oder Code tippen: z.B. anna-4f2a"
+          placeholder={t('oder Code tippen: z.B. anna-4f2a')}
           autoCapitalize="none"
           autoCorrect="off"
           value={code}
@@ -86,14 +85,14 @@ export default function FriendCodeDialog({ onClose, onResolve, takenIds = [] }) 
         {error && <div style={{ color: 'var(--danger-ink)', fontSize: 13 }}>{error}</div>}
         <div className="dialog-actions">
           <button className="btn-outline" onClick={onClose}>
-            Abbrechen
+            {t('Abbrechen')}
           </button>
           <button
             className="btn-primary"
             onClick={() => resolve(code)}
             disabled={busy}
           >
-            {busy ? <Spinner row label="Suche Spieler…" size={16} /> : 'Übernehmen'}
+            {busy ? <Spinner row label={t('Suche Spieler…')} size={16} /> : t('Übernehmen')}
           </button>
         </div>
       </div>

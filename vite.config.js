@@ -9,8 +9,8 @@ const pkg = JSON.parse(
 
 // Jeder Build bekommt eine eigene Kennung (1.0.0+260727-0912). Das Update-Modal
 // zeigt sie an, damit man am Handy sieht, ob die neue Version wirklich drauf ist.
-const buildId = `${pkg.version}+${new Date()
-  .toISOString()
+const buildTime = new Date().toISOString()
+const buildId = `${pkg.version}+${buildTime
   .slice(2, 16)
   .replace(/-/g, '')
   .replace('T', '-')
@@ -18,7 +18,10 @@ const buildId = `${pkg.version}+${new Date()
 
 export default defineConfig({
   define: {
-    __APP_VERSION__: JSON.stringify(buildId)
+    __APP_VERSION__: JSON.stringify(buildId),
+    // Genauer Build-Zeitpunkt: das Update-Modal zeigt aus public/changelog.json
+    // alle Einträge, die jünger sind als der installierte Build.
+    __BUILD_TIME__: JSON.stringify(buildTime)
   },
   server : {
     host: true

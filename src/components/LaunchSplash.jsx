@@ -19,6 +19,7 @@ import { createLaunchSound, isSoundMuted, setSoundMuted } from '../lib/launchSou
 import { setGlobeHandoff } from '../lib/globeHandoff'
 import { makeFlight, thrust } from '../lib/launchFlight'
 import { createPlume } from '../lib/launchPlume'
+import { t } from '../i18n'
 
 // So früh wie möglich anstoßen (läuft schon beim Import in App.jsx), damit die
 // Landmassen-Textur beim ersten Frame fertig ist.
@@ -348,11 +349,11 @@ export default function LaunchSplash({ onDone }) {
         type="button"
         className="launch-mute"
         onClick={toggleMute}
-        aria-label={muted ? 'Ton einschalten' : 'Ton ausschalten'}
+        aria-label={muted ? t('Ton einschalten') : t('Ton ausschalten')}
       >
         <span aria-hidden="true">{muted ? '🔇' : '🔊'}</span>
       </button>
-      <span className="launch-sr" role="status">Karacho Kniffel wird geladen</span>
+      <span className="launch-sr" role="status">{t('Karacho Kniffel wird geladen')}</span>
     </div>
   )
 }

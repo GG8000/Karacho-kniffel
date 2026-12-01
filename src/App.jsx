@@ -46,6 +46,7 @@ import Spinner from "./components/Spinner";
 import { useShowTotals, TOTAL_ROWS } from "./lib/liveTotals";
 import LaunchSplash from "./components/LaunchSplash";
 import "./App.css";
+import { t } from "./i18n";
 
 // Einmal gesehen reicht — danach nur noch über den "?"-Knopf im Spiel.
 const GUIDE_SEEN_KEY = "kniffel-guide-seen-v1";
@@ -269,7 +270,7 @@ export default function App() {
     // ändert wirklich. Beim Durchklicken bleibt dieselbe Zelle scharf, leer→
     // eingetragen→gestrichen läuft also in einem Rutsch durch.
     if (!skipArm && !requestEdit(`${pIdx}:${cIdx}`, !!prev)) {
-      showToast({ text: "Nochmal tippen zum Ändern" });
+      showToast({ text: t("Nochmal tippen zum Ändern") });
       return;
     }
     // Beides bewusst VOR setScores und außerhalb des Updaters: React ruft den
@@ -470,7 +471,7 @@ export default function App() {
           justifyContent: "center",
         }}
       >
-        <Spinner label="Lade…" />
+        <Spinner label={t("Lade…")} />
       </div>
     );
   if (!isLoggedIn && !guest) return <Login />;
@@ -518,7 +519,7 @@ export default function App() {
             letterSpacing: 3,
           }}
         >
-          AUSWERTUNG
+          {t("AUSWERTUNG")}
         </div>
 
         {results.map((r, i) => (
@@ -570,7 +571,7 @@ export default function App() {
             marginTop: 4,
           }}
         >
-          Fehler eingetragen?
+          {t("Fehler eingetragen?")}
         </div>
 
         <div
@@ -583,7 +584,7 @@ export default function App() {
         >
           {/* Korrektur — zurück ohne zu speichern */}
           <button className="btn-outline" onClick={() => setShowResult(false)}>
-            ✏️ Korrektur
+            ✏️ {t("Korrektur")}
           </button>
           {/* Nochmal — speichert und startet dieselbe Runde neu */}
           <button
@@ -591,7 +592,7 @@ export default function App() {
             onClick={handleRepeat}
             disabled={saving}
           >
-            🔁 Nochmal
+            🔁 {t("Nochmal")}
           </button>
           {/* Weiter — speichert und geht ins Menü */}
           <button
@@ -599,7 +600,7 @@ export default function App() {
             onClick={handleSaveAndExit}
             disabled={saving}
           >
-            Weiter →
+            {t("Weiter")} →
           </button>
         </div>
       </div>
@@ -623,10 +624,10 @@ export default function App() {
         >
           ←
         </button>
-        KNIFFEL BLOCK
+        {t("KNIFFEL BLOCK")}
         <button
           onClick={openGuide}
-          aria-label="Anleitung"
+          aria-label={t("Anleitung")}
           style={{
             background: "none",
             border: "none",
@@ -642,11 +643,11 @@ export default function App() {
 
       <div className="game-area">
         <div className="categories-column">
-          <div className="cat-header">KAT</div>
+          <div className="cat-header">{t("KAT")}</div>
           {CATEGORIES.map((cat, i) =>
             showTotals || !TOTAL_ROWS.has(i) ? (
               <div key={i} className="cat-cell">
-                {cat}
+                {t(cat)}
               </div>
             ) : null,
           )}
@@ -671,24 +672,24 @@ export default function App() {
 
       <div className="footer">
         <button className="btn-danger" onClick={() => setRestartDialog(true)}>
-          RESTART
+          {t("RESTART")}
         </button>
         <button
           className="btn-undo"
           onClick={handleUndo}
           disabled={!canUndo}
-          aria-label="Letzten Eintrag rückgängig machen"
+          aria-label={t("Letzten Eintrag rückgängig machen")}
         >
           ↶
         </button>
         {/* Wenn Spiel fertig aber Auswertung weggeklickt — Auswerten Button zeigen */}
         {gameComplete ? (
           <button className="btn-primary" onClick={() => setShowResult(true)}>
-            AUSWERTEN →
+            {t("AUSWERTEN")} →
           </button>
         ) : (
           <button className="btn-primary" onClick={openAddDialog}>
-            SPIELER +
+            {t("SPIELER +")}
           </button>
         )}
       </div>
@@ -715,11 +716,11 @@ export default function App() {
           onClick={(e) => e.target === e.currentTarget && setAddDialog(false)}
         >
           <div className="dialog">
-            <div className="dialog-title">Neuer Spieler</div>
+            <div className="dialog-title">{t("Neuer Spieler")}</div>
             <input
               ref={inputRef}
               className="dialog-input"
-              placeholder="Name eingeben..."
+              placeholder={t("Name eingeben...")}
               value={newName}
               onChange={(e) => {
                 setNewName(e.target.value);
@@ -745,10 +746,10 @@ export default function App() {
                 className="btn-outline"
                 onClick={() => setAddDialog(false)}
               >
-                Abbrechen
+                {t("Abbrechen")}
               </button>
               <button className="btn-primary" onClick={handleAddPlayer}>
-                {pending ? `„${pending.display_name}" ☁` : "Hinzufügen"}
+                {pending ? `„${pending.display_name}" ☁` : t("Hinzufügen")}
               </button>
             </div>
           </div>
@@ -773,23 +774,23 @@ export default function App() {
         >
           <div className="dialog">
             <div className="dialog-title">
-              "{players[removeDialog]}" entfernen?
+              {t('„{name}" entfernen?', { name: players[removeDialog] })}
             </div>
             <div style={{ color: "var(--text-dim)", fontSize: 14 }}>
-              Alle Punkte dieses Spielers werden gelöscht.
+              {t("Alle Punkte dieses Spielers werden gelöscht.")}
             </div>
             <div className="dialog-actions">
               <button
                 className="btn-outline"
                 onClick={() => setRemoveDialog(false)}
               >
-                Abbrechen
+                {t("Abbrechen")}
               </button>
               <button
                 className="btn-danger"
                 onClick={() => handleRemovePlayer(removeDialog)}
               >
-                Entfernen
+                {t("Entfernen")}
               </button>
             </div>
           </div>
@@ -804,19 +805,19 @@ export default function App() {
           }
         >
           <div className="dialog">
-            <div className="dialog-title">Spiel neu starten?</div>
+            <div className="dialog-title">{t("Spiel neu starten?")}</div>
             <div style={{ color: "var(--text-dim)", fontSize: 14 }}>
-              Alle Punkte werden gespeichert und gelöscht.
+              {t("Alle Punkte werden gespeichert und gelöscht.")}
             </div>
             <div className="dialog-actions">
               <button
                 className="btn-outline"
                 onClick={() => setRestartDialog(false)}
               >
-                Abbrechen
+                {t("Abbrechen")}
               </button>
               <button className="btn-danger" onClick={handleRestart}>
-                Neu starten
+                {t("Neu starten")}
               </button>
             </div>
           </div>

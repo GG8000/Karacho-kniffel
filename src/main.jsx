@@ -13,6 +13,7 @@ import KniffelCelebration from './components/KniffelCelebration'
 import StrikeAnimation from './components/StrikeAnimation'
 import UpdatePrompt from './components/UpdatePrompt'
 import Guide from './components/Guide'
+import { useLang } from './i18n'
 
 // Fallback für Browser, die user-select ignorieren (iOS Safari bei langem Druck,
 // Android-Kontextmenü): Markieren und Kontextmenü außerhalb von Eingabefeldern
@@ -21,8 +22,11 @@ const isField = (e) => e.target instanceof Element && !!e.target.closest('input,
 document.addEventListener('selectstart', (e) => { if (!isField(e)) e.preventDefault() })
 document.addEventListener('contextmenu', (e) => { if (!isField(e)) e.preventDefault() })
 
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
+// Abonniert die Sprache: wechselt sie, rendert der ganze Baum neu (ohne
+// Remount — ein laufendes Spiel bleibt stehen). Siehe i18n/index.js.
+function Root() {
+  useLang()
+  return (
     <AuthProvider>
       <App />
       {/* Immer gemountet, damit der Speicher-Toast jede Screen-Navigation überlebt */}
@@ -42,5 +46,11 @@ createRoot(document.getElementById('root')).render(
           und sendet nur im echten Build. */}
       <Analytics mode={import.meta.env.PROD ? 'production' : 'development'} />
     </AuthProvider>
+  )
+}
+
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <Root />
   </StrictMode>
 )

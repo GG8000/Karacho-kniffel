@@ -12,6 +12,8 @@ import {
   browserOptOut,
   forgetDevice,
 } from '../lib/geoSession'
+import { t } from '../i18n'
+import LanguageSwitch from '../components/LanguageSwitch'
 
 export default function Profile({ onBack }) {
   const {
@@ -105,7 +107,7 @@ export default function Profile({ onBack }) {
       await removeFriend(id)
       setFriends((prev) => prev.filter((f) => f.id !== id))
     } catch (e) {
-      setError(e.message ?? 'Konnte Freund nicht entfernen.')
+      setError(e.message ?? t('Konnte Freund nicht entfernen.'))
     }
   }
 
@@ -137,7 +139,7 @@ export default function Profile({ onBack }) {
       setSavedHint(true)
       setTimeout(() => setSavedHint(false), 1500)
     } catch (e) {
-      setError(e.message ?? 'Konnte den Namen nicht speichern.')
+      setError(e.message ?? t('Konnte den Namen nicht speichern.'))
     } finally {
       setSavingName(false)
     }
@@ -149,7 +151,7 @@ export default function Profile({ onBack }) {
     try {
       await signInWithGoogle()
     } catch (e) {
-      setError(e.message ?? 'Anmeldung fehlgeschlagen.')
+      setError(e.message ?? t('Anmeldung fehlgeschlagen.'))
       setBusy(false)
     }
   }
@@ -178,7 +180,7 @@ export default function Profile({ onBack }) {
         >
           ←
         </button>
-        👤 KONTO
+        👤 {t('KONTO')}
         <div style={{ width: 40 }} />
       </div>
 
@@ -204,8 +206,7 @@ export default function Profile({ onBack }) {
                 maxWidth: 320,
               }}
             >
-              Du spielst gerade ohne Anmeldung. Melde dich an, damit deine
-              Statistiken auf allen deinen Geräten landen.
+              {t('Du spielst gerade ohne Anmeldung. Melde dich an, damit deine Statistiken auf allen deinen Geräten landen.')}
             </div>
             <button
               className="btn-primary"
@@ -214,9 +215,9 @@ export default function Profile({ onBack }) {
               disabled={busy}
             >
               {busy ? (
-                <Spinner row label="Weiterleitung…" size={16} />
+                <Spinner row label={t('Weiterleitung…')} size={16} />
               ) : (
-                'Mit Google anmelden'
+                t('Mit Google anmelden')
               )}
             </button>
           </>
@@ -232,7 +233,7 @@ export default function Profile({ onBack }) {
                   marginBottom: 6,
                 }}
               >
-                SPIELERNAME
+                {t('SPIELERNAME')}
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <input
@@ -252,7 +253,7 @@ export default function Profile({ onBack }) {
                   ) : savedHint ? (
                     '✓'
                   ) : (
-                    'Speichern'
+                    t('Speichern')
                   )}
                 </button>
               </div>
@@ -263,8 +264,7 @@ export default function Profile({ onBack }) {
                   marginTop: 4,
                 }}
               >
-                Trage dich im Spiel genau so ein, damit die Spiele auf deine
-                Statistik zählen.
+                {t('Trage dich im Spiel genau so ein, damit die Spiele auf deine Statistik zählen.')}
               </div>
             </div>
 
@@ -284,12 +284,12 @@ export default function Profile({ onBack }) {
               }}
             >
               <div style={{ color: 'var(--text-dim)', fontSize: 13 }}>
-                Dein Freund-Code
+                {t('Dein Freund-Code')}
               </div>
               {qrSrc && (
                 <img
                   src={qrSrc}
-                  alt="Dein QR-Code"
+                  alt={t('Dein QR-Code')}
                   width={200}
                   height={200}
                   style={{ borderRadius: 'var(--radius-sm)', background: 'white', padding: 6 }}
@@ -312,8 +312,7 @@ export default function Profile({ onBack }) {
                   textAlign: 'center',
                 }}
               >
-                Lass deinen QR-Code scannen oder gib den Code weiter — dann
-                landet das Spiel auch auf deiner Statistik.
+                {t('Lass deinen QR-Code scannen oder gib den Code weiter — dann landet das Spiel auch auf deiner Statistik.')}
               </div>
             </div>
 
@@ -334,7 +333,7 @@ export default function Profile({ onBack }) {
                     letterSpacing: 1,
                   }}
                 >
-                  FREUNDE
+                  {t('FREUNDE')}
                 </div>
                 <button
                   onClick={() => setAddFriendOpen(true)}
@@ -346,13 +345,13 @@ export default function Profile({ onBack }) {
                     cursor: 'pointer',
                   }}
                 >
-                  ＋ Hinzufügen
+                  ＋ {t('Hinzufügen')}
                 </button>
               </div>
 
               {loadingFriends ? (
                 <div style={{ color: 'var(--text-dim)', fontSize: 12 }}>
-                  <Spinner row label="Lade Freunde…" size={16} />
+                  <Spinner row label={t('Lade Freunde…')} size={16} />
                 </div>
               ) : friends.length === 0 ? (
                 <div
@@ -361,9 +360,7 @@ export default function Profile({ onBack }) {
                     fontSize: 12,
                   }}
                 >
-                  Noch keine Freunde. Scanne im Spiel einen QR-Code oder füge sie
-                  hier per Code hinzu — dann kannst du sie später ohne Scannen
-                  auswählen.
+                  {t('Noch keine Freunde. Scanne im Spiel einen QR-Code oder füge sie hier per Code hinzu — dann kannst du sie später ohne Scannen auswählen.')}
                 </div>
               ) : (
                 <div
@@ -404,7 +401,7 @@ export default function Profile({ onBack }) {
                           cursor: 'pointer',
                           padding: '4px 8px',
                         }}
-                        title="Entfernen"
+                        title={t('Entfernen')}
                       >
                         ✕
                       </button>
@@ -419,7 +416,7 @@ export default function Profile({ onBack }) {
               style={{ width: '100%', maxWidth: 340, marginTop: 4 }}
               onClick={() => signOut()}
             >
-              Abmelden
+              {t('Abmelden')}
             </button>
 
             {addFriendOpen && (
@@ -449,6 +446,21 @@ export default function Profile({ onBack }) {
           </>
         )}
 
+        {/* Sprache — pro Gerät, auch für Gäste (siehe i18n/index.js) */}
+        <div style={{ width: '100%', maxWidth: 340, marginTop: 8 }}>
+          <div
+            style={{
+              color: 'var(--text-faint)',
+              fontSize: 12,
+              letterSpacing: 1,
+              marginBottom: 6,
+            }}
+          >
+            {t('SPRACHE')}
+          </div>
+          <LanguageSwitch />
+        </div>
+
         {/* Spiel-Einstellungen — wie Datenschutz pro Gerät und auch für Gäste */}
         <div style={{ width: '100%', maxWidth: 340, marginTop: 8 }}>
           <div
@@ -459,7 +471,7 @@ export default function Profile({ onBack }) {
               marginBottom: 6,
             }}
           >
-            SPIEL
+            {t('SPIEL')}
           </div>
 
           <button
@@ -480,7 +492,7 @@ export default function Profile({ onBack }) {
               cursor: 'pointer',
             }}
           >
-            <span style={{ flex: 1, fontSize: 15 }}>Punkte live anzeigen</span>
+            <span style={{ flex: 1, fontSize: 15 }}>{t('Punkte live anzeigen')}</span>
             <span
               style={{
                 width: 40,
@@ -516,8 +528,8 @@ export default function Profile({ onBack }) {
             }}
           >
             {showTotals
-              ? 'SUMME und TOTAL laufen während des Spiels im Block mit.'
-              : 'SUMME und TOTAL sind aus dem Block entfernt — die Punkte gibt es erst in der Auswertung. Gilt für dieses Gerät, auch online.'}
+              ? t('SUMME und TOTAL laufen während des Spiels im Block mit.')
+              : t('SUMME und TOTAL sind aus dem Block entfernt — die Punkte gibt es erst in der Auswertung. Gilt für dieses Gerät, auch online.')}
           </div>
         </div>
 
@@ -533,7 +545,7 @@ export default function Profile({ onBack }) {
               marginBottom: 6,
             }}
           >
-            DATENSCHUTZ
+            {t('DATENSCHUTZ')}
           </div>
 
           <button
@@ -554,7 +566,7 @@ export default function Profile({ onBack }) {
               opacity: geoBlocked ? 0.5 : 1,
             }}
           >
-            <span style={{ flex: 1, fontSize: 15 }}>Städte-Statistik</span>
+            <span style={{ flex: 1, fontSize: 15 }}>{t('Städte-Statistik')}</span>
             <span
               style={{
                 width: 40,
@@ -591,8 +603,8 @@ export default function Profile({ onBack }) {
             }}
           >
             {geoBlocked
-              ? 'Dein Browser sendet „Do Not Track“ — es wird nichts erfasst.'
-              : 'Erfasst wird die Stadt (aus der IP-Adresse abgeleitet) und die Zeit, die in der App verbracht wird. Die IP-Adresse selbst wird nicht gespeichert, und nichts davon hängt an deinem Konto. Die Stadt erscheint für alle Spieler in der Statistik — schon ab einer einzigen Partie von dort.'}
+              ? t('Dein Browser sendet „Do Not Track“ — es wird nichts erfasst.')
+              : t('Erfasst wird die Stadt (aus der IP-Adresse abgeleitet) und die Zeit, die in der App verbracht wird. Die IP-Adresse selbst wird nicht gespeichert, und nichts davon hängt an deinem Konto. Die Stadt erscheint für alle Spieler in der Statistik — schon ab einer einzigen Partie von dort.')}
           </div>
 
           {!geoOn && !geoBlocked && (
@@ -603,7 +615,7 @@ export default function Profile({ onBack }) {
                 marginTop: 6,
               }}
             >
-              Wirkt ab dem nächsten Start der App.
+              {t('Wirkt ab dem nächsten Start der App.')}
             </div>
           )}
 
@@ -621,17 +633,16 @@ export default function Profile({ onBack }) {
               cursor: 'pointer',
             }}
           >
-            {forgotten ? '✓ Gelöscht' : 'Daten dieses Geräts löschen'}
+            {forgotten ? t('✓ Gelöscht') : t('Daten dieses Geräts löschen')}
           </button>
         </div>
 
         {forgetDialog && (
           <div className="dialog-overlay">
             <div className="dialog">
-              <div className="dialog-title">Daten dieses Geräts löschen?</div>
+              <div className="dialog-title">{t('Daten dieses Geräts löschen?')}</div>
               <div style={{ color: 'var(--text-dim)', fontSize: 14 }}>
-                Entfernt alle Sitzungen dieses Geräts aus der Städte-Statistik.
-                Deine Spiele und dein Konto bleiben unberührt.
+                {t('Entfernt alle Sitzungen dieses Geräts aus der Städte-Statistik. Deine Spiele und dein Konto bleiben unberührt.')}
               </div>
               <div className="dialog-actions">
                 <button
@@ -639,14 +650,14 @@ export default function Profile({ onBack }) {
                   onClick={() => setForgetDialog(false)}
                   disabled={forgetting}
                 >
-                  Abbrechen
+                  {t('Abbrechen')}
                 </button>
                 <button
                   className="btn-danger"
                   onClick={handleForget}
                   disabled={forgetting}
                 >
-                  {forgetting ? <Spinner row size={16} /> : 'Löschen'}
+                  {forgetting ? <Spinner row size={16} /> : t('Löschen')}
                 </button>
               </div>
             </div>

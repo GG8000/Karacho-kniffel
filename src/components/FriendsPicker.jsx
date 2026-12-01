@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { listFriends } from '../auth/friends'
 import Spinner from './Spinner'
+import { t } from '../i18n'
 
 // Wählt einen Freund aus der gespeicherten Liste — ohne erneutes Scannen.
 export default function FriendsPicker({ onPick, onClose, takenIds = [] }) {
@@ -15,7 +16,7 @@ export default function FriendsPicker({ onPick, onClose, takenIds = [] }) {
       })
       .catch((e) => {
         if (!cancelled) {
-          setError(e.message ?? 'Konnte Freunde nicht laden.')
+          setError(e.message ?? t('Konnte Freunde nicht laden.'))
           setFriends([])
         }
       })
@@ -32,16 +33,15 @@ export default function FriendsPicker({ onPick, onClose, takenIds = [] }) {
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <div className="dialog">
-        <div className="dialog-title">Freund auswählen</div>
+        <div className="dialog-title">{t('Freund auswählen')}</div>
 
         {friends === null ? (
           <div style={{ color: 'var(--text-dim)', fontSize: 14 }}>
-            <Spinner row label="Lade Freunde…" size={16} />
+            <Spinner row label={t('Lade Freunde…')} size={16} />
           </div>
         ) : available.length === 0 ? (
           <div style={{ color: 'var(--text-faint)', fontSize: 13 }}>
-            Keine (weiteren) Freunde in deiner Liste. Scanne im Spiel einen
-            QR-Code oder lege Freunde unter 👤 Konto an.
+            {t('Keine (weiteren) Freunde in deiner Liste. Scanne im Spiel einen QR-Code oder lege Freunde unter 👤 Konto an.')}
           </div>
         ) : (
           <div
@@ -86,7 +86,7 @@ export default function FriendsPicker({ onPick, onClose, takenIds = [] }) {
 
         <div className="dialog-actions">
           <button className="btn-outline" onClick={onClose}>
-            Abbrechen
+            {t('Abbrechen')}
           </button>
         </div>
       </div>

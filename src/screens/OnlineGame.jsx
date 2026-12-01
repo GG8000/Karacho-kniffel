@@ -32,6 +32,7 @@ import { useRatingPreview } from '../lib/useRatingPreview'
 import RatingDelta from '../components/RatingDelta'
 import Spinner from '../components/Spinner'
 import { useShowTotals, TOTAL_ROWS } from '../lib/liveTotals'
+import { t } from '../i18n'
 
 // Nur die gespielten Felder, ohne SUMME/TOTAL — so steht es in game_players.cells
 function playableCells(block = {}) {
@@ -188,7 +189,7 @@ export default function OnlineGame({ gameId, onExit }) {
         setPlayers(players)
         setScores(scores)
       })
-      .catch((e) => setError(e.message ?? 'Fehler beim Laden.'))
+      .catch((e) => setError(e.message ?? t('Fehler beim Laden.')))
   }, [gameId])
 
   // Effekte abspielen und optional an den Broadcast-Channel weiterleiten
@@ -384,7 +385,7 @@ export default function OnlineGame({ gameId, onExit }) {
     // Bereits gefüllte Zelle -> Korrektur
     if (existing !== undefined) {
       if (!requestEdit(cellKey, true)) {
-        showToast({ text: 'Nochmal tippen zum Ändern' })
+        showToast({ text: t('Nochmal tippen zum Ändern') })
         return
       }
       disarm()
@@ -399,7 +400,7 @@ export default function OnlineGame({ gameId, onExit }) {
 
     // Leere Zelle -> Nur wer dran ist
     if (!isMyTurn) {
-      showToast({ text: `⏳ ${currentPlayer?.name ?? 'Mitspieler'} ist am Zug` })
+      showToast({ text: `⏳ ${t('{name} ist am Zug', { name: currentPlayer?.name ?? t('Mitspieler') })}` })
       return
     }
 
@@ -493,7 +494,7 @@ export default function OnlineGame({ gameId, onExit }) {
       })
       load()
     } catch (e) {
-      setError(e.message ?? 'Zug fehlgeschlagen.')
+      setError(e.message ?? t('Zug fehlgeschlagen.'))
     }
   }
 
@@ -504,7 +505,7 @@ export default function OnlineGame({ gameId, onExit }) {
       await deleteLiveScore(gameId, cIdx)
       load()
     } catch (e) {
-      setError(e.message ?? 'Löschen fehlgeschlagen.')
+      setError(e.message ?? t('Löschen fehlgeschlagen.'))
     }
   }
 
@@ -516,7 +517,7 @@ export default function OnlineGame({ gameId, onExit }) {
     // Bereits gefüllte Zelle -> Korrektur
     if (existing !== undefined) {
       if (!requestEdit(cellKey, true)) {
-        showToast({ text: 'Nochmal tippen zum Ändern' })
+        showToast({ text: t('Nochmal tippen zum Ändern') })
         return
       }
       disarm()
@@ -530,7 +531,7 @@ export default function OnlineGame({ gameId, onExit }) {
 
     // Leere Zelle -> Nur wer dran ist
     if (!isMyTurn) {
-      showToast({ text: `⏳ ${currentPlayer?.name ?? 'Mitspieler'} ist am Zug` })
+      showToast({ text: `⏳ ${t('{name} ist am Zug', { name: currentPlayer?.name ?? t('Mitspieler') })}` })
       return
     }
 
@@ -541,10 +542,10 @@ export default function OnlineGame({ gameId, onExit }) {
       showToast({
         text:
           block === 'topDown'
-            ? '↓ Von oben nach unten eintragen'
+            ? t('↓ Von oben nach unten eintragen')
             : block === 'bottomUp'
-              ? '↑ Von unten nach oben eintragen'
-              : 'Kategorie nicht wählbar',
+              ? t('↑ Von unten nach oben eintragen')
+              : t('Kategorie nicht wählbar'),
       })
       return
     }
@@ -638,7 +639,7 @@ export default function OnlineGame({ gameId, onExit }) {
       })
       load()
     } catch (e) {
-      setError(e.message ?? 'Zug fehlgeschlagen.')
+      setError(e.message ?? t('Zug fehlgeschlagen.'))
     }
   }
 
@@ -650,7 +651,7 @@ export default function OnlineGame({ gameId, onExit }) {
       await deleteLiveScore(gameId, catIndex)
       load()
     } catch (e) {
-      setError(e.message ?? 'Löschen fehlgeschlagen.')
+      setError(e.message ?? t('Löschen fehlgeschlagen.'))
     }
   }
 
@@ -714,7 +715,7 @@ export default function OnlineGame({ gameId, onExit }) {
       await saveGame(buildGamePayload())
       await setStatus(gameId, 'done')
     } catch (e) {
-      setError(e.message ?? 'Auswerten fehlgeschlagen.')
+      setError(e.message ?? t('Auswerten fehlgeschlagen.'))
     } finally {
       setSaving(false)
     }
@@ -727,7 +728,7 @@ export default function OnlineGame({ gameId, onExit }) {
     try {
       await replayGame(gameId)
     } catch (e) {
-      setError(e.message ?? 'Neustart fehlgeschlagen.')
+      setError(e.message ?? t('Neustart fehlgeschlagen.'))
     } finally {
       setRestarting(false)
     }
@@ -740,7 +741,7 @@ export default function OnlineGame({ gameId, onExit }) {
     try {
       await returnToLobby(gameId)
     } catch (e) {
-      setError(e.message ?? 'Rückkehr zur Lobby fehlgeschlagen.')
+      setError(e.message ?? t('Rückkehr zur Lobby fehlgeschlagen.'))
     } finally {
       setRestarting(false)
     }
@@ -782,7 +783,7 @@ export default function OnlineGame({ gameId, onExit }) {
         {error ? (
           <span style={{ color: 'var(--danger-ink)', fontSize: 13 }}>{error}</span>
         ) : (
-          <Spinner label="Lade Spiel…" />
+          <Spinner label={t('Lade Spiel…')} />
         )}
       </div>
     )
@@ -823,7 +824,7 @@ export default function OnlineGame({ gameId, onExit }) {
             letterSpacing: 3,
           }}
         >
-          AUSWERTUNG
+          {t('AUSWERTUNG')}
         </div>
         {results.map((r, i) => (
           <div
@@ -889,14 +890,14 @@ export default function OnlineGame({ gameId, onExit }) {
                 onClick={handleReplay}
                 disabled={restarting}
               >
-                {restarting ? <Spinner row label="Starte…" size={16} /> : '🔁 Nochmal spielen'}
+                {restarting ? <Spinner row label={t('Starte…')} size={16} /> : `🔁 ${t('Nochmal spielen')}`}
               </button>
               <button
                 className="btn-outline"
                 onClick={handleReturnToLobby}
                 disabled={restarting}
               >
-                🌐 Zurück zur Lobby
+                🌐 {t('Zurück zur Lobby')}
               </button>
             </>
           ) : (
@@ -908,7 +909,7 @@ export default function OnlineGame({ gameId, onExit }) {
                 padding: '6px 0',
               }}
             >
-              ⏳ Du bleibst in der Lobby — der Host startet die nächste Runde…
+              ⏳ {t('Du bleibst in der Lobby — der Host startet die nächste Runde…')}
             </div>
           )}
           <button
@@ -916,7 +917,7 @@ export default function OnlineGame({ gameId, onExit }) {
             style={{ opacity: 0.8 }}
             onClick={onExit}
           >
-            Lobby verlassen
+            {t('Lobby verlassen')}
           </button>
         </div>
       </div>
@@ -939,10 +940,10 @@ export default function OnlineGame({ gameId, onExit }) {
         >
           ←
         </button>
-        {isExtrem ? '🔥 KNIFFEL EXTREM' : '🌐 KNIFFEL ONLINE'}
+        {isExtrem ? `🔥 ${t('KNIFFEL EXTREM')}` : `🌐 ${t('KNIFFEL ONLINE')}`}
         <button
           onClick={openGuide}
-          aria-label="Anleitung"
+          aria-label={t('Anleitung')}
           style={{
             background: 'none',
             border: 'none',
@@ -970,7 +971,7 @@ export default function OnlineGame({ gameId, onExit }) {
             color: isMyTurn ? 'var(--bonus-ok)' : 'var(--lilac)',
           }}
         >
-          {isMyTurn ? '▶ Du bist dran — wähle ein Feld' : `⏳ ${currentPlayer.name} ist dran…`}
+          {isMyTurn ? `▶ ${t('Du bist dran — wähle ein Feld')}` : `⏳ ${t('{name} ist dran…', { name: currentPlayer.name })}`}
         </div>
       )}
 
@@ -1000,7 +1001,7 @@ export default function OnlineGame({ gameId, onExit }) {
                   letterSpacing: 0.5,
                 }}
               >
-                KAT
+                {t('KAT')}
               </div>
               {CATEGORIES.map((cat, i) =>
                 showTotals || !TOTAL_ROWS.has(i) ? (
@@ -1009,18 +1010,18 @@ export default function OnlineGame({ gameId, onExit }) {
                     className={`cat-cell${extremTurnRows.has(i) ? ' is-turn-row' : ''}`}
                     style={{ flex: 'none' }}
                   >
-                    {cat}
+                    {t(cat)}
                   </div>
                 ) : null,
               )}
             </>
           ) : (
             <>
-              <div className="cat-header">KAT</div>
+              <div className="cat-header">{t('KAT')}</div>
               {CATEGORIES.map((cat, i) =>
                 showTotals || !TOTAL_ROWS.has(i) ? (
                   <div key={i} className="cat-cell">
-                    {cat}
+                    {t(cat)}
                   </div>
                 ) : null,
               )}
@@ -1054,7 +1055,7 @@ export default function OnlineGame({ gameId, onExit }) {
                       style={{ height: 36, fontSize: 12 }}
                     >
                       {isTurn ? '▶ ' : ''}
-                      {isMe ? `${p.name} (du)` : p.name}
+                      {isMe ? `${p.name} (${t('du')})` : p.name}
                       {showTotals ? ` · ${getExtremTotal(p.profileId)}` : ''}
                     </div>
                     <div style={{ display: 'flex' }}>
@@ -1099,7 +1100,7 @@ export default function OnlineGame({ gameId, onExit }) {
                 <PlayerColumn
                   key={p.profileId}
                   pIdx={p.profileId}
-                  name={p.profileId === meId ? `${p.name} (du)` : p.name}
+                  name={p.profileId === meId ? `${p.name} (${t('du')})` : p.name}
                   categories={CATEGORIES}
                   playerScores={columnScores(p.profileId)}
                   canEdit={p.profileId === meId}
@@ -1114,10 +1115,10 @@ export default function OnlineGame({ gameId, onExit }) {
       <div className="footer">
         <div style={{ color: 'var(--text-faint)', fontSize: 12 }}>
           {complete
-            ? 'Alle fertig — jetzt auswerten!'
+            ? t('Alle fertig — jetzt auswerten!')
             : isHost
-              ? 'Reihum eintragen… Tippe auf dein Feld zum Ändern.'
-              : 'Tippe auf dein Feld zum Ändern.'}
+              ? t('Reihum eintragen… Tippe auf dein Feld zum Ändern.')
+              : t('Tippe auf dein Feld zum Ändern.')}
         </div>
         {isHost && (
           <button
@@ -1126,7 +1127,7 @@ export default function OnlineGame({ gameId, onExit }) {
             disabled={saving}
             style={{ opacity: complete ? 1 : 0.7 }}
           >
-            {saving ? <Spinner row label="Speichere…" size={16} /> : 'AUSWERTEN →'}
+            {saving ? <Spinner row label={t('Speichere…')} size={16} /> : `${t('AUSWERTEN')} →`}
           </button>
         )}
       </div>
@@ -1182,16 +1183,16 @@ export default function OnlineGame({ gameId, onExit }) {
           onClick={(e) => e.target === e.currentTarget && setExitDialog(false)}
         >
           <div className="dialog">
-            <div className="dialog-title">Spiel verlassen?</div>
+            <div className="dialog-title">{t('Spiel verlassen?')}</div>
             <div style={{ color: 'var(--text-dim)', fontSize: 14 }}>
-              Möchtest du das aktuelle Online-Spiel verlassen?
+              {t('Möchtest du das aktuelle Online-Spiel verlassen?')}
             </div>
             <div className="dialog-actions">
               <button
                 className="btn-outline"
                 onClick={() => setExitDialog(false)}
               >
-                Weiterspielen
+                {t('Weiterspielen')}
               </button>
               {isHost && (
                 <button
@@ -1201,7 +1202,7 @@ export default function OnlineGame({ gameId, onExit }) {
                     handleReturnToLobby()
                   }}
                 >
-                  🌐 Zurück zur Lobby
+                  🌐 {t('Zurück zur Lobby')}
                 </button>
               )}
               <button
@@ -1211,7 +1212,7 @@ export default function OnlineGame({ gameId, onExit }) {
                   onExit()
                 }}
               >
-                Verlassen
+                {t('Verlassen')}
               </button>
             </div>
           </div>

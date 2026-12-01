@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 // Zählt, wie lange die App tatsächlich benutzt wird, und schickt den Stand
 // zusammen mit einer gerätelokalen Zufallskennung an /api/session. Die Stadt
 // kommt erst dort dazu (api/session.js) — der Client erfährt sie nie.
@@ -93,7 +94,7 @@ export async function forgetDevice() {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ deviceId: deviceId(), forget: true }),
   })
-  if (!res.ok) throw new Error(`Löschen fehlgeschlagen (${res.status})`)
+  if (!res.ok) throw new Error(t('Löschen fehlgeschlagen ({status})', { status: res.status }))
 }
 
 // Startet die Zeitrechnung für diesen App-Start. Gibt die Stop-Funktion zurück.

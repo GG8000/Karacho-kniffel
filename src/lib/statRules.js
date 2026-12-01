@@ -10,6 +10,7 @@
 
 import { supabase, isSupabaseConfigured } from './supabase'
 import { resolveKey } from '../logic/applyStatRules'
+import { t } from '../i18n'
 
 const CACHE_KEY = 'kniffel-stat-rules-v1'
 
@@ -71,13 +72,13 @@ export async function loadStatRules() {
 // Legt `playerKey` in `targetKey` — beide im keyOf()-Format aus logic/stats.js.
 export async function mergePlayer(playerKey, targetKey, current = EMPTY_RULES) {
   if (playerKey === targetKey) {
-    throw new Error('Ein Spieler kann nicht in sich selbst aufgehen.')
+    throw new Error(t('Ein Spieler kann nicht in sich selbst aufgehen.'))
   }
   // Würde das Ziel über bestehende Regeln wieder auf den Spieler zeigen, ent-
   // stünde ein Kreis. applyStatRules bricht ihn zwar ab, aber das Ergebnis wäre
   // für niemanden vorhersagbar — also gar nicht erst zulassen.
   if (resolveKey(targetKey, current.merges) === playerKey) {
-    throw new Error('Das würde die beiden im Kreis aufeinander zeigen lassen.')
+    throw new Error(t('Das würde die beiden im Kreis aufeinander zeigen lassen.'))
   }
   return writeRule({ player_key: playerKey, merge_into: targetKey, hidden: false })
 }
@@ -132,9 +133,9 @@ export async function clearRule(playerKey) {
 function describe(error) {
   const code = error?.code ?? ''
   if (code === 'PGRST205' || code === '42P01') {
-    return 'Die Tabelle stat_rules fehlt — sql/stat_rules.sql muss einmal im Supabase-SQL-Editor laufen.'
+    return t('Die Tabelle stat_rules fehlt — sql/stat_rules.sql muss einmal im Supabase-SQL-Editor laufen.')
   }
-  return error?.message ?? 'Regel konnte nicht gespeichert werden.'
+  return error?.message ?? t('Regel konnte nicht gespeichert werden.')
 }
 
 // Den lokalen Stand nachziehen: Er ist der Offline-Puffer für loadStatRules().

@@ -15,6 +15,7 @@ import {
   leaveGame,
   setGameMode,
 } from '../lib/liveGame'
+import { t } from '../i18n'
 
 export default function OnlineLobby({ onBack }) {
   const { isLoggedIn, profile, signInWithGoogle } = useAuth()
@@ -57,14 +58,14 @@ export default function OnlineLobby({ onBack }) {
 
   async function handleCreate() {
     setBusy(true)
-    setBusyLabel('Spiel wird erstellt…')
+    setBusyLabel(t('Spiel wird erstellt…'))
     setError(null)
     try {
       const { id, join_code } = await createGame()
       setJoinCode(join_code)
       setGameId(id)
     } catch (e) {
-      setError(e.message ?? 'Konnte Spiel nicht erstellen.')
+      setError(e.message ?? t('Konnte Spiel nicht erstellen.'))
     } finally {
       setBusy(false)
     }
@@ -74,13 +75,13 @@ export default function OnlineLobby({ onBack }) {
     const value = (code ?? codeInput).trim()
     if (!value) return
     setBusy(true)
-    setBusyLabel('Trete Spiel bei…')
+    setBusyLabel(t('Trete Spiel bei…'))
     setError(null)
     try {
       const { id } = await joinByCode(value)
       setGameId(id)
     } catch (e) {
-      setError(e.message ?? 'Beitreten fehlgeschlagen.')
+      setError(e.message ?? t('Beitreten fehlgeschlagen.'))
     } finally {
       setBusy(false)
     }
@@ -125,17 +126,17 @@ export default function OnlineLobby({ onBack }) {
             maxWidth: 300,
           }}
         >
-          Online gegeneinander spielen geht nur angemeldet.
+          {t('Online gegeneinander spielen geht nur angemeldet.')}
         </div>
         <button
           className="btn-primary"
           style={{ width: '100%', maxWidth: 320 }}
           onClick={() => signInWithGoogle().catch(() => {})}
         >
-          Mit Google anmelden
+          {t('Mit Google anmelden')}
         </button>
         <button className="btn-outline" onClick={onBack}>
-          ← Zurück
+          ← {t('Zurück')}
         </button>
       </>,
     )
@@ -177,7 +178,7 @@ export default function OnlineLobby({ onBack }) {
             letterSpacing: 3,
           }}
         >
-          🌐 LOBBY
+          🌐 {t('LOBBY')}
         </div>
 
         {/* Spielmodus Anzeige & Umschalter */}
@@ -208,7 +209,7 @@ export default function OnlineLobby({ onBack }) {
                     setGameMode(gameId, mode).catch((e) => setError(e.message))
                   }}
                 >
-                  {label}
+                  {t(label)}
                 </button>
               ))}
             </div>
@@ -220,7 +221,7 @@ export default function OnlineLobby({ onBack }) {
                 fontSize: 13,
               }}
             >
-              {snap.game.mode === 'extrem' ? '🔥 Kniffel Extrem' : '🎲 Kniffel Normal'}
+              {snap.game.mode === 'extrem' ? t('🔥 Kniffel Extrem') : t('🎲 Kniffel Normal')}
             </span>
           )}
         </div>
@@ -239,12 +240,12 @@ export default function OnlineLobby({ onBack }) {
             }}
           >
             <div style={{ color: 'var(--text-dim)', fontSize: 12 }}>
-              Beitritts-Code
+              {t('Beitritts-Code')}
             </div>
             {qrSrc && (
               <img
                 src={qrSrc}
-                alt="Beitritts-QR"
+                alt={t('Beitritts-QR')}
                 width={180}
                 height={180}
                 style={{ borderRadius: 'var(--radius-sm)', background: 'white', padding: 6 }}
@@ -272,7 +273,7 @@ export default function OnlineLobby({ onBack }) {
               marginBottom: 6,
             }}
           >
-            REIHENFOLGE ({players.length}){isHost && ' — mit ▲▼ ordnen'}
+            {t('REIHENFOLGE')} ({players.length}){isHost && ` — ${t('mit ▲▼ ordnen')}`}
           </div>
           <PlayerOrderList
             players={players}
@@ -292,17 +293,17 @@ export default function OnlineLobby({ onBack }) {
             disabled={players.length < 2}
             onClick={() => startGame(gameId).catch((e) => setError(e.message))}
           >
-            {players.length < 2 ? 'Warte auf Mitspieler…' : 'SPIEL STARTEN →'}
+            {players.length < 2 ? t('Warte auf Mitspieler…') : `${t('SPIEL STARTEN')} →`}
           </button>
         ) : (
           <div style={{ color: 'var(--text-faint)', fontSize: 13 }}>
-            Warte auf den Host…
+            {t('Warte auf den Host…')}
           </div>
         )}
 
         {error && <div style={{ color: 'var(--danger-ink)', fontSize: 13 }}>{error}</div>}
         <button className="btn-outline" onClick={reset}>
-          Verlassen
+          {t('Verlassen')}
         </button>
       </>,
     )
@@ -320,7 +321,7 @@ export default function OnlineLobby({ onBack }) {
           letterSpacing: 3,
         }}
       >
-        ONLINE
+        {t('ONLINE')}
       </div>
       <div
         style={{
@@ -330,7 +331,7 @@ export default function OnlineLobby({ onBack }) {
           maxWidth: 320,
         }}
       >
-        Jeder würfelt bei sich mit echten Würfeln — die Tabelle seht ihr live.
+        {t('Jeder würfelt bei sich mit echten Würfeln — die Tabelle seht ihr live.')}
       </div>
 
       <button
@@ -339,11 +340,11 @@ export default function OnlineLobby({ onBack }) {
         onClick={handleCreate}
         disabled={busy}
       >
-        Neues Spiel erstellen
+        {t('Neues Spiel erstellen')}
       </button>
 
       <div style={{ color: 'var(--text-faint)', fontSize: 12 }}>
-        oder einem Spiel beitreten
+        {t('oder einem Spiel beitreten')}
       </div>
 
       <input
@@ -360,7 +361,7 @@ export default function OnlineLobby({ onBack }) {
           style={{ flex: 1 }}
           onClick={() => setScanning(true)}
         >
-          📷 Scannen
+          📷 {t('Scannen')}
         </button>
         <button
           className="btn-primary"
@@ -368,7 +369,7 @@ export default function OnlineLobby({ onBack }) {
           onClick={() => handleJoin()}
           disabled={busy}
         >
-          Beitreten
+          {t('Beitreten')}
         </button>
       </div>
 
@@ -379,7 +380,7 @@ export default function OnlineLobby({ onBack }) {
       )}
       {error && <div style={{ color: 'var(--danger-ink)', fontSize: 13 }}>{error}</div>}
       <button className="btn-outline" onClick={onBack}>
-        ← Zurück
+        ← {t('Zurück')}
       </button>
     </>,
   )

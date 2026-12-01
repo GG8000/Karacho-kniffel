@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getKnownPlayers } from '../storage'
+import { t } from '../i18n'
 
 // Vorschlagsliste beim Anlegen eines Spielers: alle Namen aus der Historie,
 // zuletzt gespielte zuerst. Ergänzt PlayerLinkButtons — dort geht es um echte
@@ -59,7 +60,7 @@ export default function RecentPlayersPicker({
         className="recent-players-toggle"
         onClick={() => setOpen((o) => !o)}
       >
-        <span>🕘 Schon gespielt ({matches.length})</span>
+        <span>🕘 {t('Schon gespielt')} ({matches.length})</span>
         <span>{open ? '▴' : '▾'}</span>
       </button>
 
@@ -75,7 +76,7 @@ export default function RecentPlayersPicker({
               <span className="recent-players-name">{p.name}</span>
               {p.profileId && (
                 <span
-                  title="Verknüpfter Account — bekommt das Spiel auf die eigene Statistik"
+                  title={t('Verknüpfter Account — bekommt das Spiel auf die eigene Statistik')}
                   style={{ color: 'var(--lilac)' }}
                 >
                   ☁

@@ -11,6 +11,7 @@ import {
 } from '../logic/kniffel'
 import PickerWheel from './PickerWheel'
 import Die, { FACE_NAME } from './Die'
+import { t } from '../i18n'
 
 // Sheet für die Kategorien, die einen echten Wert brauchen: der obere Teil über
 // die Würfelanzahl (0-5), 3er/4er/CHNC über das Auswahlrad und die Kniffel-Zeile
@@ -168,18 +169,18 @@ export default function ScoreInputModal({ pIdx, cIdx, categories, playerName, de
 
   const keyHint = isUpper ? (
     <>
-      <kbd>1</kbd>–<kbd>5</kbd> = Anzahl · <kbd>0</kbd> = Streichen ·{' '}
-      <kbd>Esc</kbd> schließt
+      <kbd>1</kbd>–<kbd>5</kbd> = {t('Anzahl')} · <kbd>0</kbd> = {t('Streichen')} ·{' '}
+      <kbd>Esc</kbd> {t('schließt')}
     </>
   ) : isWheel ? (
     <>
-      <kbd>↑</kbd><kbd>↓</kbd> wählt · <kbd>Enter</kbd> bestätigt ·{' '}
-      <kbd>Esc</kbd> schließt
+      <kbd>↑</kbd><kbd>↓</kbd> {t('wählt')} · <kbd>Enter</kbd> {t('bestätigt')} ·{' '}
+      <kbd>Esc</kbd> {t('schließt')}
     </>
   ) : (
     <>
-      <kbd>1</kbd>–<kbd>6</kbd> = Augenzahl · <kbd>0</kbd> = Streichen ·{' '}
-      <kbd>Esc</kbd> schließt
+      <kbd>1</kbd>–<kbd>6</kbd> = {t('Augenzahl')} · <kbd>0</kbd> = {t('Streichen')} ·{' '}
+      <kbd>Esc</kbd> {t('schließt')}
     </>
   )
 
@@ -195,11 +196,11 @@ export default function ScoreInputModal({ pIdx, cIdx, categories, playerName, de
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
               <Die face={upperFace} size={34} />
               <div style={{ fontSize: 20, fontWeight: 'bold' }}>
-                {playerName ? `${playerName}: ` : ''}{FACE_NAME[upperFace]}
+                {playerName ? `${playerName}: ` : ''}{t(FACE_NAME[upperFace])}
               </div>
             </div>
             <div style={{ textAlign: 'center', color: 'var(--text-dim)', fontSize: 14 }}>
-              Wie viele Würfel zeigen die {upperFace}?
+              {t('Wie viele Würfel zeigen die {face}?', { face: upperFace })}
             </div>
 
             <div className="count-grid">
@@ -225,20 +226,20 @@ export default function ScoreInputModal({ pIdx, cIdx, categories, playerName, de
               onClick={() => pickCount(0)}
               style={{ alignSelf: 'center' }}
             >
-              ❌ Streichen
+              {t('❌ Streichen')}
             </button>
 
             {hasKeyboard && <div className="key-hint">{keyHint}</div>}
 
             <hr className="sheet-rule" />
             <button className="btn-delete" onClick={onDelete} style={{ alignSelf: 'flex-start' }}>
-              🗑 Löschen
+              {t('🗑 Löschen')}
             </button>
           </>
         ) : isWheel ? (
           <>
             <div style={{ fontSize: 20, fontWeight: 'bold', textAlign: 'center' }}>
-              {catName}: {sumValue} Punkte
+              {t(catName)}: {t('{n} Punkte', { n: sumValue })}
             </div>
 
             <PickerWheel
@@ -274,7 +275,7 @@ export default function ScoreInputModal({ pIdx, cIdx, categories, playerName, de
                 />
                 <span style={{ fontSize: 15 }}>5 ×</span>
                 <Die face={kniffelFace} size={22} />
-                <span style={{ fontSize: 15, fontWeight: 'bold' }}>= Kniffel!</span>
+                <span style={{ fontSize: 15, fontWeight: 'bold' }}>= {t('Kniffel!')}</span>
               </label>
             )}
 
@@ -296,19 +297,19 @@ export default function ScoreInputModal({ pIdx, cIdx, categories, playerName, de
 
             {defaultValue != null && (
               <div style={{ textAlign: 'center', color: 'var(--text-faint)', fontSize: 12 }}>
-                ≈ dein typischer Wert
+                ≈ {t('dein typischer Wert')}
               </div>
             )}
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <button className="btn-delete" onClick={onDelete}>
-                🗑 Löschen
+                {t('🗑 Löschen')}
               </button>
               <button className="btn-delete" onClick={strike}>
-                ❌ Streichen
+                {t('❌ Streichen')}
               </button>
               <button className="btn-primary" onClick={confirmWheel}>
-                Bestätigen
+                {t('Bestätigen')}
               </button>
             </div>
             {hasKeyboard && <div className="key-hint">{keyHint}</div>}
@@ -316,7 +317,7 @@ export default function ScoreInputModal({ pIdx, cIdx, categories, playerName, de
         ) : (
           <>
             <div style={{ fontSize: 18, fontWeight: 'bold', textAlign: 'center' }}>
-              Eintrag für {catName}
+              {t('Eintrag für {cat}', { cat: t(catName) })}
             </div>
 
             {/* Kniffel-Zeile: die Augenzahl wird direkt angetippt. Ein Tap wie
@@ -328,7 +329,7 @@ export default function ScoreInputModal({ pIdx, cIdx, categories, playerName, de
                 fontSize: 14,
               }}
             >
-              Welchen Kniffel?
+              {t('Welchen Kniffel?')}
             </div>
             <div
               style={{
@@ -341,7 +342,7 @@ export default function ScoreInputModal({ pIdx, cIdx, categories, playerName, de
               {[1, 2, 3, 4, 5, 6].map((face) => (
                 <button
                   key={face}
-                  aria-label={`Kniffel mit ${face}`}
+                  aria-label={t('Kniffel mit {face}', { face })}
                   onClick={() => save(KNIFFEL_POINTS, true, face)}
                   style={{
                     background: 'none',
@@ -360,14 +361,14 @@ export default function ScoreInputModal({ pIdx, cIdx, categories, playerName, de
               onClick={strike}
               style={{ alignSelf: 'center' }}
             >
-              Streichen
+              {t('Streichen')}
             </button>
 
             {hasKeyboard && <div className="key-hint">{keyHint}</div>}
 
             <hr className="sheet-rule" />
             <button className="btn-delete" onClick={onDelete} style={{ alignSelf: 'flex-start' }}>
-              🗑 Löschen
+              {t('🗑 Löschen')}
             </button>
           </>
         )}

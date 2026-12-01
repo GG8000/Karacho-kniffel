@@ -4,6 +4,7 @@ import {
   computeMonthlyRecap,
   monthLabel,
 } from '../logic/monthlyRecap'
+import { getLang, t, tn } from '../i18n'
 
 const MUTED = 'var(--text-faint)'
 
@@ -35,15 +36,18 @@ export default function MonthlyRecapView({ games }) {
   const [idx, setIdx] = useState(0) // 0 = neuester Monat
 
   const monthKey = months[idx]
+  // Der Textreport entsteht in computeMonthlyRecap — die Sprache gehört
+  // deshalb mit in die Abhängigkeiten.
+  const lang = getLang()
   const recap = useMemo(
     () => (monthKey ? computeMonthlyRecap(games, monthKey) : null),
-    [games, monthKey],
+    [games, monthKey, lang],
   )
 
   if (!months.length)
     return (
       <div style={{ color: MUTED, fontSize: 15, textAlign: 'center', padding: '32px 0' }}>
-        📅 Noch keine Spiele für einen Rückblick.
+        📅 {t('Noch keine Spiele für einen Rückblick.')}
       </div>
     )
 
@@ -70,10 +74,10 @@ export default function MonthlyRecapView({ games }) {
             {monthLabel(monthKey)}
           </div>
           <div style={{ color: MUTED, fontSize: 11, marginTop: 2 }}>
-            {recap.gamesPlayed} {recap.gamesPlayed === 1 ? 'Spiel' : 'Spiele'}
+            {tn(recap.gamesPlayed, '1 Spiel', '{n} Spiele')}
             {modes.length > 1 &&
               ` · ${modes
-                .map(([m, n]) => `${n}× ${MODE_LABEL[m] ?? m}`)
+                .map(([m, n]) => `${n}× ${t(MODE_LABEL[m] ?? m)}`)
                 .join(' · ')}`}
           </div>
         </div>
@@ -120,7 +124,7 @@ export default function MonthlyRecapView({ games }) {
               marginBottom: 8,
             }}
           >
-            SPIELER
+            {t('SPIELER')}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {recap.players.map((p, i) => (
@@ -153,15 +157,15 @@ export default function MonthlyRecapView({ games }) {
                     {p.name}
                   </div>
                   <div style={{ color: MUTED, fontSize: 11, marginTop: 2 }}>
-                    {p.played} Sp · {p.wins} S
-                    {p.avgScore != null && ` · Ø${p.avgScore}`}
-                    {p.bestScore > 0 && ` · Best ${p.bestScore}`}
+                    {t('{g} Sp · {w} S', { g: p.played, w: p.wins })}
+                    {p.avgScore != null && ` · ${t('Ø')} ${p.avgScore}`}
+                    {p.bestScore > 0 && ` · ${t('Best')} ${p.bestScore}`}
                     {p.kniffel > 0 && ` · 🎲${p.kniffel}`}
                   </div>
                 </div>
                 {p.delta != null && p.delta !== 0 && (
                   <div
-                    title="Ø-Punkte gegenüber dem Vormonat (Normal-Modus)"
+                    title={t('Ø-Punkte gegenüber dem Vormonat (Normal-Modus)')}
                     style={{
                       flexShrink: 0,
                       fontSize: 12,
@@ -179,8 +183,7 @@ export default function MonthlyRecapView({ games }) {
       )}
 
       <div style={{ color: MUTED, fontSize: 11, lineHeight: 1.5 }}>
-        Ø- und Bestleistung zählen nur Normal-Spiele — die Punktzahlen der
-        anderen Modi sind damit nicht vergleichbar.
+        {t('Ø- und Bestleistung zählen nur Normal-Spiele — die Punktzahlen der anderen Modi sind damit nicht vergleichbar.')}
       </div>
     </div>
   )

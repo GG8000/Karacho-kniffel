@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { onGuide } from '../lib/guide'
+import { t } from '../i18n'
+import { rich as richText } from '../i18n/rich'
 import {
   CATEGORIES,
   FIXED_POINTS,
@@ -69,7 +71,7 @@ function Row({ cIdx, entry, ring, children }) {
     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
       <Cell cIdx={cIdx} entry={entry} ring={ring} />
       <div style={{ color: MUTED, fontSize: 13, lineHeight: 1.45 }}>
-        {children}
+        {rich(children)}
       </div>
     </div>
   )
@@ -88,7 +90,7 @@ function Section({ title, children }) {
           paddingBottom: 6,
         }}
       >
-        {title}
+        {t(title)}
       </div>
       {children}
     </div>
@@ -109,7 +111,7 @@ function Note({ children }) {
         lineHeight: 1.5,
       }}
     >
-      {children}
+      {rich(children)}
     </div>
   )
 }
@@ -117,6 +119,30 @@ function Note({ children }) {
 const B = ({ children }) => (
   <b style={{ color: 'white', fontWeight: 'bold' }}>{children}</b>
 )
+
+// Absätze als übersetzbarer Rich-Text, siehe i18n/rich.jsx.
+const MARK = (style) => (content, key) => (
+  <span key={key} style={style}>
+    {content}
+  </span>
+)
+const RICH = {
+  bold: (content, key) => <B key={key}>{content}</B>,
+  marks: {
+    ok: MARK({ color: BONUS_OK, fontWeight: 'bold' }),
+    miss: MARK({ color: BONUS_MISS, fontWeight: 'bold' }),
+    armed: MARK({ color: ARMED, fontWeight: 'bold' }),
+  },
+}
+const rich = (text, params) => richText(text, params, RICH)
+
+function P({ children, params }) {
+  return (
+    <div style={{ color: MUTED, fontSize: 13, lineHeight: 1.55 }}>
+      {rich(children, params)}
+    </div>
+  )
+}
 
 export default function Guide() {
   const [open, setOpen] = useState(false)
@@ -175,10 +201,10 @@ export default function Guide() {
           letterSpacing: 2,
         }}
       >
-        <span>ANLEITUNG</span>
+        <span>{t('ANLEITUNG')}</span>
         <button
           onClick={() => setOpen(false)}
-          aria-label="Anleitung schließen"
+          aria-label={t('Anleitung schließen')}
           style={{
             background: 'rgba(0,0,0,0.2)',
             border: 'none',
@@ -207,144 +233,150 @@ export default function Guide() {
           WebkitOverflowScrolling: 'touch',
         }}
       >
-        <div style={{ color: MUTED, fontSize: 13, lineHeight: 1.55 }}>
-          Kniffel läuft hier wie immer — drei Würfe, dreizehn Felder, wer nichts
-          Passendes hat, streicht. Anders ist nur, <B>was im oberen Teil in der
-          Zelle steht</B>. Das erklärt diese Seite, dazu die Bedienung der
-          Tabelle.
-        </div>
+        <P>
+          {
+            'Kniffel läuft hier wie immer — drei Würfe, dreizehn Felder, wer nichts Passendes hat, streicht. Anders ist nur, **was im oberen Teil in der Zelle steht**. Das erklärt diese Seite, dazu die Bedienung der Tabelle.'
+          }
+        </P>
 
         <Section title="DER OBERE TEIL ZÄHLT WÜRFEL, NICHT PUNKTE">
-          <div style={{ color: MUTED, fontSize: 13, lineHeight: 1.55 }}>
-            Auf einem gedruckten Block schreibst du bei den Vierern <B>16</B> für
-            vier Vieren. Hier steht stattdessen, <B>wie viele Würfel du mehr oder
-            weniger als drei</B> hattest:
-          </div>
+          <P>
+            {
+              'Auf einem gedruckten Block schreibst du bei den Vierern **16** für vier Vieren. Hier steht stattdessen, **wie viele Würfel du mehr oder weniger als drei** hattest:'
+            }
+          </P>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <Row cIdx={FOURS} entry={upper(3)}>
-              Genau <B>drei</B> Vieren — das Soll ist erfüllt, deshalb ein
-              schlichter Strich.
+              {'Genau **drei** Vieren — das Soll ist erfüllt, deshalb ein schlichter Strich.'}
             </Row>
             <Row cIdx={FOURS} entry={upper(4)}>
-              <B>Vier</B> Vieren — einer mehr als das Soll.
+              {'**Vier** Vieren — einer mehr als das Soll.'}
             </Row>
             <Row cIdx={FOURS} entry={upper(1)}>
-              Nur <B>eine</B> Vier — zwei zu wenig, macht −8.
+              {'Nur **eine** Vier — zwei zu wenig, macht −8.'}
             </Row>
             <Row cIdx={FOURS} entry={upper(0)}>
-              <B>Gestrichen</B>, gar keine Vier. Der schlechteste Fall der Zeile.
+              {'**Gestrichen**, gar keine Vier. Der schlechteste Fall der Zeile.'}
             </Row>
           </div>
 
           <Note>
-            Der Trick dahinter: Drei von jeder Zahl sind zusammen genau{' '}
-            <B>63 Punkte</B> — die Grenze für den Bonus von 35. Wer überall auf{' '}
-            <B>−</B> steht, ist also punktgenau auf Bonuskurs. Plus und Minus
-            verrechnen sich dabei: Ein <B>+4</B> gleicht ein <B>−4</B> woanders
-            aus. Du musst nie bis 63 rechnen, du musst nur nicht ins Minus
-            rutschen.
+            {
+              'Der Trick dahinter: Drei von jeder Zahl sind zusammen genau **63 Punkte** — die Grenze für den Bonus von 35. Wer überall auf **−** steht, ist also punktgenau auf Bonuskurs. Plus und Minus verrechnen sich dabei: Ein **+4** gleicht ein **−4** woanders aus. Du musst nie bis 63 rechnen, du musst nur nicht ins Minus rutschen.'
+            }
           </Note>
 
-          <div style={{ color: MUTED, fontSize: 13, lineHeight: 1.55 }}>
-            Die Zeile <B>SUMME</B> rechnet für dich zurück auf die gewohnte Zahl.
-            Sie wird{' '}
-            <span style={{ color: BONUS_OK, fontWeight: 'bold' }}>grün</span>
-            , sobald der Bonus sicher ist, und ist bis dahin{' '}
-            <span style={{ color: BONUS_MISS, fontWeight: 'bold' }}>rot</span>.
-          </div>
+          <P>
+            {
+              'Die Zeile **SUMME** rechnet für dich zurück auf die gewohnte Zahl. Sie wird [ok]grün[/ok], sobald der Bonus sicher ist, und ist bis dahin [miss]rot[/miss].'
+            }
+          </P>
         </Section>
 
         <Section title="DER UNTERE TEIL IST NORMAL">
-          <div style={{ color: MUTED, fontSize: 13, lineHeight: 1.55 }}>
-            Hier stehen echte Punkte, wie auf jedem Block.
-          </div>
+          <P>{'Hier stehen echte Punkte, wie auf jedem Block.'}</P>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <Row cIdx={9} entry={{ value: FIXED_POINTS[9] }}>
-              Full House — die Punktzahl der Kategorie.
+              {'Full House — die Punktzahl der Kategorie.'}
             </Row>
             <Row cIdx={9} entry={{ value: 0 }}>
-              <B>Gestrichen.</B> Unten heißt <B>x</B> gestrichen — oben heißt{' '}
-              <B>−</B> dagegen „genau drei". Zwei verschiedene Dinge.
+              {
+                '**Gestrichen.** Unten heißt **x** gestrichen — oben heißt **−** dagegen „genau drei". Zwei verschiedene Dinge.'
+              }
             </Row>
           </div>
         </Section>
 
         <Section title="SO TRÄGST DU EIN">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div style={{ color: MUTED, fontSize: 13, lineHeight: 1.55 }}>
-              <B>Oberer Teil (1 bis 6):</B> tippe die Zelle an und wähle im
-              Fenster, <B>wie viele Würfel</B> die Augenzahl zeigen (1 bis 5).
-              Fünf gleiche sind ein Kniffel, „Streichen" trägt eine gestrichene
-              Zeile ein. Ein langer Druck auf die Zelle streicht sofort.
-            </div>
-            <div style={{ color: MUTED, fontSize: 13, lineHeight: 1.55 }}>
-              <B>{CATEGORIES[9]}, {CATEGORIES[10]}, {CATEGORIES[11]}:</B> fester
-              Wert, deshalb reicht Tippen. Erster Tap trägt ein
-              ({FIXED_POINTS[9]}/{FIXED_POINTS[10]}/{FIXED_POINTS[11]}), zweiter
-              streicht, dritter leert.
-            </div>
-            <div style={{ color: MUTED, fontSize: 13, lineHeight: 1.55 }}>
-              <B>{CATEGORIES[7]}, {CATEGORIES[8]}, {CATEGORIES[13]}:</B> öffnen
-              ein Rad. Gewertet wird die <B>Summe aller fünf Würfel</B>, nicht
-              nur der passenden — deshalb geht es von 5 bis 30. Streichen geht
-              dort über den roten Knopf.
-            </div>
-            <div style={{ color: MUTED, fontSize: 13, lineHeight: 1.55 }}>
-              <B>{CATEGORIES[12]}:</B> tippe an, <B>welche</B> Augenzahl du
-              fünfmal hattest. Gibt {FIXED_POINTS[12]} Punkte.
-            </div>
+            <P>
+              {
+                '**Oberer Teil (1 bis 6):** tippe die Zelle an und wähle im Fenster, **wie viele Würfel** die Augenzahl zeigen (1 bis 5). Fünf gleiche sind ein Kniffel, „Streichen" trägt eine gestrichene Zeile ein. Ein langer Druck auf die Zelle streicht sofort.'
+              }
+            </P>
+            <P
+              params={{
+                a: t(CATEGORIES[9]),
+                b: t(CATEGORIES[10]),
+                c: t(CATEGORIES[11]),
+                pa: FIXED_POINTS[9],
+                pb: FIXED_POINTS[10],
+                pc: FIXED_POINTS[11],
+              }}
+            >
+              {
+                '**{a}, {b}, {c}:** fester Wert, deshalb reicht Tippen. Erster Tap trägt ein ({pa}/{pb}/{pc}), zweiter streicht, dritter leert.'
+              }
+            </P>
+            <P
+              params={{
+                a: t(CATEGORIES[7]),
+                b: t(CATEGORIES[8]),
+                c: t(CATEGORIES[13]),
+              }}
+            >
+              {
+                '**{a}, {b}, {c}:** öffnen ein Rad. Gewertet wird die **Summe aller fünf Würfel**, nicht nur der passenden — deshalb geht es von 5 bis 30. Streichen geht dort über den roten Knopf.'
+              }
+            </P>
+            <P params={{ a: t(CATEGORIES[12]), p: FIXED_POINTS[12] }}>
+              {
+                '**{a}:** tippe an, **welche** Augenzahl du fünfmal hattest. Gibt {p} Punkte.'
+              }
+            </P>
           </div>
         </Section>
 
         <Section title="WENN DU DICH VERTIPPST">
-          <div style={{ color: MUTED, fontSize: 13, lineHeight: 1.55 }}>
-            Bei FH, KL STR und GR STR reagiert eine <B>leere</B> Zelle sofort. Eine
-            schon <B>gefüllte</B> wird vom ersten Tap nur markiert — sie bekommt einen{' '}
-            <span style={{ color: ARMED, fontWeight: 'bold' }}>
-              orangen Rahmen
-            </span>
-            , und erst der zweite Tap ändert sie wirklich. So kostet ein
-            versehentlicher Fingertipper auf eine fertige Zeile nichts.
-          </div>
-          <div style={{ color: MUTED, fontSize: 13, lineHeight: 1.55 }}>
-            Nach jeder Änderung erscheint unten kurz{' '}
-            <B>„Rückgängig"</B> — einmal antippen und der alte Wert ist zurück.
-          </div>
+          <P
+            params={{
+              a: t(CATEGORIES[9]),
+              b: t(CATEGORIES[10]),
+              c: t(CATEGORIES[11]),
+            }}
+          >
+            {
+              'Bei {a}, {b} und {c} reagiert eine **leere** Zelle sofort. Eine schon **gefüllte** wird vom ersten Tap nur markiert — sie bekommt einen [armed]orangen Rahmen[/armed], und erst der zweite Tap ändert sie wirklich. So kostet ein versehentlicher Fingertipper auf eine fertige Zeile nichts.'
+            }
+          </P>
+          <P>
+            {
+              'Nach jeder Änderung erscheint unten kurz **„Rückgängig"** — einmal antippen und der alte Wert ist zurück.'
+            }
+          </P>
         </Section>
 
         <Section title="DER GOLDENE RING">
           <Row cIdx={FOURS} entry={upper(5)} ring>
-            Fünf gleiche Würfel. Die App markiert das, egal in welcher Zeile es
-            passiert.
+            {'Fünf gleiche Würfel. Die App markiert das, egal in welcher Zeile es passiert.'}
           </Row>
-          <div style={{ color: MUTED, fontSize: 13, lineHeight: 1.55 }}>
-            Der Ring ist nur eine <B>Markierung für die Statistik</B> — gezählt
-            wird, wie oft und mit welcher Augenzahl du Kniffel würfelst. Punkte
-            bringt immer nur die Kategorie selbst, in die du ihn einträgst.
-          </div>
+          <P>
+            {
+              'Der Ring ist nur eine **Markierung für die Statistik** — gezählt wird, wie oft und mit welcher Augenzahl du Kniffel würfelst. Punkte bringt immer nur die Kategorie selbst, in die du ihn einträgst.'
+            }
+          </P>
         </Section>
 
         <Section title="AM ENDE: DIE AUSWERTUNG">
-          <div style={{ color: MUTED, fontSize: 13, lineHeight: 1.55 }}>
-            Ist der Block voll, führt <B>AUSWERTEN</B> zur Endabrechnung. Dort
-            steht neben den Punkten, wie sich dein <B>Rating</B> ändert: eine
-            Wertungszahl über alle Spiele hinweg, die bei 1000 startet. Sie
-            steigt, wenn du gewinnst, und steigt umso stärker, je stärker deine
-            Gegner sind. Gegen dich selbst spielst du sie nicht hoch — sie
-            bewegt sich nur, wenn mindestens zwei Leute mitspielen.
-          </div>
-          <div style={{ color: MUTED, fontSize: 13, lineHeight: 1.55 }}>
-            Gespeichert wird erst mit <B>Weiter</B> oder <B>Nochmal</B>. Bis
-            dahin kommst du mit <B>Korrektur</B> zurück in den Block.
-          </div>
+          <P>
+            {
+              'Ist der Block voll, führt **AUSWERTEN** zur Endabrechnung. Dort steht neben den Punkten, wie sich dein **Rating** ändert: eine Wertungszahl über alle Spiele hinweg, die bei 1000 startet. Sie steigt, wenn du gewinnst, und steigt umso stärker, je stärker deine Gegner sind. Gegen dich selbst spielst du sie nicht hoch — sie bewegt sich nur, wenn mindestens zwei Leute mitspielen.'
+            }
+          </P>
+          <P>
+            {
+              'Gespeichert wird erst mit **Weiter** oder **Nochmal**. Bis dahin kommst du mit **Korrektur** zurück in den Block.'
+            }
+          </P>
         </Section>
 
         <Section title="GEHEIMTIPP">
-          <div style={{ color: MUTED, fontSize: 13, lineHeight: 1.55 }}>
-            Tippe im Menü <B>dreimal schnell auf die Erde</B> — dort wartet die
-            Strategie-Seite.
-          </div>
+          <P>
+            {
+              'Tippe im Menü **dreimal schnell auf die Erde** — dort wartet die Strategie-Seite.'
+            }
+          </P>
         </Section>
 
         <button
@@ -352,7 +384,7 @@ export default function Guide() {
           onClick={() => setOpen(false)}
           style={{ alignSelf: 'center', marginTop: 4, marginBottom: 8 }}
         >
-          Verstanden
+          {t('Verstanden')}
         </button>
       </div>
     </div>

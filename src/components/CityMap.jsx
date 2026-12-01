@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatDuration } from '../lib/cityStats'
 import { WORLD_RINGS } from '../lib/worldLand'
+import { locale, t, tn } from '../i18n'
 
 const ACCENT = 'var(--accent-cyan)'
 const GOLD = '#ffc400'
@@ -284,13 +285,13 @@ function MapButton({ label, onClick, disabled, children }) {
 // echten Daten, die Karte funktioniert damit für eine Stadt wie für die Welt.
 export default function CityMap({ cities = [] }) {
   const [selected, setSelected] = useState(null)
-  const { t, svgRef, handlers, wasDrag, zoomBy, reset, atRest } = usePanZoom()
+  const { t: pz, svgRef, handlers, wasDrag, zoomBy, reset, atRest } = usePanZoom()
   // Muss über dem frühen return stehen — Hooks laufen sonst nicht in jeder
   // Runde in derselben Reihenfolge.
   const view = useMemo(() => buildView(cities), [cities])
 
   if (cities.length === 0) {
-    return <Empty text="Noch keine Städte-Daten." />
+    return <Empty text={t('Noch keine Städte-Daten.')} />
   }
 
   const maxPlayers = Math.max(...cities.map((c) => c.players), 1)
@@ -318,7 +319,7 @@ export default function CityMap({ cities = [] }) {
             viewBox={`0 0 ${W} ${H}`}
             preserveAspectRatio="xMidYMid meet"
             role="img"
-            aria-label="Karte der Städte. Ziehen verschiebt, zwei Finger oder Mausrad zoomen."
+            aria-label={t('Karte der Städte. Ziehen verschiebt, zwei Finger oder Mausrad zoomen.')}
             style={{
               width: '100%',
               height: 'auto',
@@ -334,7 +335,7 @@ export default function CityMap({ cities = [] }) {
               cursor: 'grab',
             }}
           >
-            <g transform={`translate(${t.tx} ${t.ty}) scale(${t.k})`}>
+            <g transform={`translate(${pz.tx} ${pz.ty}) scale(${pz.k})`}>
               {view.land.map((d, i) => (
                 <path
                   key={i}
@@ -359,7 +360,7 @@ export default function CityMap({ cities = [] }) {
               {view.dots.map(({ city: c, x, y }) => {
                 // Blasen und Schrift bleiben beim Zoomen gleich groß am
                 // Bildschirm; die Karte darunter wächst.
-                const r = (4 + 9 * Math.sqrt(c.players / maxPlayers)) / t.k
+                const r = (4 + 9 * Math.sqrt(c.players / maxPlayers)) / pz.k
                 const fill = heat(
                   c.totalSeconds / Math.max(c.players, 1) / maxPerDevice,
                 )
@@ -380,16 +381,16 @@ export default function CityMap({ cities = [] }) {
                       fill={fill}
                       fillOpacity={active ? 0.85 : 0.45}
                       stroke={fill}
-                      strokeWidth={(active ? 2 : 1) / t.k}
+                      strokeWidth={(active ? 2 : 1) / pz.k}
                     />
-                    {(active || t.k >= 3 || (t.k >= 1 && labelled.has(c.city))) && (
+                    {(active || pz.k >= 3 || (pz.k >= 1 && labelled.has(c.city))) && (
                       <text
                         x={x}
-                        y={y - r - 4 / t.k}
+                        y={y - r - 4 / pz.k}
                         // Als style: ein fill-Attribut versteht var(--…) nicht
                         // und fiele auf Schwarz zurück.
                         style={{ fill: active ? 'white' : MUTED }}
-                        fontSize={9 / t.k}
+                        fontSize={9 / pz.k}
                         textAnchor="middle"
                       >
                         {c.city}
@@ -410,9 +411,9 @@ export default function CityMap({ cities = [] }) {
               gap: 6,
             }}
           >
-            <MapButton label="Hineinzoomen" onClick={() => zoomBy(1.6)}>+</MapButton>
-            <MapButton label="Herauszoomen" onClick={() => zoomBy(1 / 1.6)}>−</MapButton>
-            <MapButton label="Ansicht zurücksetzen" onClick={reset} disabled={atRest}>⟲</MapButton>
+            <MapButton label={t('Hineinzoomen')} onClick={() => zoomBy(1.6)}>+</MapButton>
+            <MapButton label={t('Herauszoomen')} onClick={() => zoomBy(1 / 1.6)}>−</MapButton>
+            <MapButton label={t('Ansicht zurücksetzen')} onClick={reset} disabled={atRest}>⟲</MapButton>
           </div>
         </div>
       )}
@@ -426,8 +427,8 @@ export default function CityMap({ cities = [] }) {
           fontSize: 10,
         }}
       >
-        <span>◯ Größe = Spieler</span>
-        <span style={{ color: GOLD }}>● Farbe = Ø Spielzeit</span>
+        <span>◯ {t('Größe = Spieler')}</span>
+        <span style={{ color: GOLD }}>● {t('Farbe = Ø Spielzeit')}</span>
       </div>
 
       {cities.map((c, i) => {
@@ -460,7 +461,7 @@ export default function CityMap({ cities = [] }) {
                 )}
               </span>
               <span style={{ color: MUTED, fontSize: 12 }}>
-                {c.players} Spieler
+                {tn(c.players, '1 Spieler', '{n} Spieler')}
               </span>
               <span
                 style={{
@@ -486,19 +487,21 @@ export default function CityMap({ cities = [] }) {
                   marginTop: 6,
                 }}
               >
-                <span>{c.sessions} Sitzungen</span>
+                <span>{tn(c.sessions, '1 Sitzung', '{n} Sitzungen')}</span>
                 <span>
-                  Ø {formatDuration(c.totalSeconds / Math.max(c.sessions, 1))} pro
-                  Sitzung
+                  {t('Ø {d} pro Sitzung', {
+                    d: formatDuration(c.totalSeconds / Math.max(c.sessions, 1)),
+                  })}
                 </span>
                 <span>
-                  Ø {formatDuration(c.totalSeconds / Math.max(c.players, 1))} pro
-                  Spieler
+                  {t('Ø {d} pro Spieler', {
+                    d: formatDuration(c.totalSeconds / Math.max(c.players, 1)),
+                  })}
                 </span>
                 {c.lastSeen && (
                   <span>
-                    zuletzt{' '}
-                    {new Date(c.lastSeen).toLocaleDateString('de-AT', {
+                    {t('zuletzt')}{' '}
+                    {new Date(c.lastSeen).toLocaleDateString(locale(), {
                       day: '2-digit',
                       month: '2-digit',
                     })}

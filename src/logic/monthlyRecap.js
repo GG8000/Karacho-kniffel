@@ -6,6 +6,7 @@
 // über alle Modi, Ø- und Bestleistung nur über den Normal-Modus.
 
 import { keyOf } from './stats'
+import { t, tn } from '../i18n'
 
 const MONTHS = [
   'Januar',
@@ -30,7 +31,7 @@ export function monthKeyOf(iso) {
 
 export function monthLabel(key) {
   const [y, m] = (key ?? '').split('-').map(Number)
-  return MONTHS[m - 1] ? `${MONTHS[m - 1]} ${y}` : '—'
+  return MONTHS[m - 1] ? `${t(MONTHS[m - 1])} ${y}` : '—'
 }
 
 export function prevMonthKey(key) {
@@ -54,7 +55,7 @@ function shortDate(iso) {
   const d = new Date(iso ?? 0)
   return Number.isNaN(d.getTime())
     ? ''
-    : ` am ${d.getDate()}.${d.getMonth() + 1}.`
+    : t(' am {d}.{m}.', { d: d.getDate(), m: d.getMonth() + 1 })
 }
 
 function aggregate(games, monthKey) {
@@ -102,14 +103,21 @@ function aggregate(games, monthKey) {
 }
 
 function buildReport(r) {
-  if (!r.gamesPlayed) return ['In diesem Monat wurde nicht gespielt.']
+  if (!r.gamesPlayed) return [t('In diesem Monat wurde nicht gespielt.')]
 
   const out = []
   const diff = r.gamesPlayed - r.prevGamesPlayed
   out.push(
-    `${r.gamesPlayed} ${r.gamesPlayed === 1 ? 'Spiel' : 'Spiele'} im ${r.label}` +
+    tn(r.gamesPlayed, '1 Spiel im {month}', '{n} Spiele im {month}', {
+      month: r.label,
+    }) +
       (r.prevGamesPlayed
-        ? ` — ${diff > 0 ? `${diff} mehr` : diff < 0 ? `${-diff} weniger` : 'genauso viele'} als im Vormonat.`
+        ? ' — ' +
+          (diff > 0
+            ? t('{n} mehr als im Vormonat.', { n: diff })
+            : diff < 0
+              ? t('{n} weniger als im Vormonat.', { n: -diff })
+              : t('genauso viele wie im Vormonat.'))
         : '.'),
   )
 
@@ -117,12 +125,20 @@ function buildReport(r) {
     if (r.tied.length > 1) {
       const names = r.tied.map((p) => p.name)
       out.push(
-        `Kopf-an-Kopf: ${names.slice(0, -1).join(', ')} und ${names.at(-1)} mit je ${r.champion.wins} Siegen.`,
+        t('Kopf-an-Kopf: {names} und {last} mit je {n} Siegen.', {
+          names: names.slice(0, -1).join(', '),
+          last: names.at(-1),
+          n: r.champion.wins,
+        }),
       )
     } else {
       const c = r.champion
       out.push(
-        `Monatssieger: ${c.name} mit ${c.wins} ${c.wins === 1 ? 'Sieg' : 'Siegen'} aus ${c.played} ${c.played === 1 ? 'Spiel' : 'Spielen'}.`,
+        t('Monatssieger: {name} mit {wins} aus {games}.', {
+          name: c.name,
+          wins: tn(c.wins, '1 Sieg', '{n} Siegen'),
+          games: tn(c.played, '1 Spiel', '{n} Spielen'),
+        }),
       )
     }
   }
@@ -130,26 +146,35 @@ function buildReport(r) {
   if (r.bestGame) {
     const when = shortDate(r.bestGame.playedAt)
     out.push(
-      `Höchstes Ergebnis: ${r.bestGame.score} Punkte von ${r.bestGame.name}${when || '.'}`,
+      t('Höchstes Ergebnis: {score} Punkte von {name}', {
+        score: r.bestGame.score,
+        name: r.bestGame.name,
+      }) + (when || '.'),
     )
   }
 
   if (r.improver) {
     out.push(
-      `Am meisten gesteigert: ${r.improver.name} mit Ø +${r.improver.delta} Punkten zum Vormonat.`,
+      t('Am meisten gesteigert: {name} mit Ø +{n} Punkten zum Vormonat.', {
+        name: r.improver.name,
+        n: r.improver.delta,
+      }),
     )
   }
 
   if (r.totalKniffel > 0) {
     const king = r.kniffelKing
     out.push(
-      `${r.totalKniffel} Kniffel insgesamt` +
+      tn(r.totalKniffel, '1 Kniffel insgesamt', '{n} Kniffel insgesamt') +
         (king?.kniffel > 0
-          ? `, die meisten von ${king.name} (${king.kniffel}).`
+          ? t(', die meisten von {name} ({n}).', {
+              name: king.name,
+              n: king.kniffel,
+            })
           : '.'),
     )
   } else {
-    out.push('Kein einziger Kniffel — zäher Monat.')
+    out.push(t('Kein einziger Kniffel — zäher Monat.'))
   }
 
   return out

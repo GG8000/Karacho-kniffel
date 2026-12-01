@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { t } from '../i18n'
 
 // Reihenfolge der Spieler per Hoch/Runter-Pfeilen (rechts am Namen).
 // Nur der Host kann ordnen (canReorder); onCommit(orderedProfileIds) bei jeder Änderung.
@@ -55,8 +56,8 @@ export default function PlayerOrderList({
           </span>
           <span style={{ flex: 1 }}>
             {p.name}
-            {p.profileId === hostId && ' · Host'}
-            {p.profileId === meId && ' · du'}
+            {p.profileId === hostId && ` · ${t('Host')}`}
+            {p.profileId === meId && ` · ${t('du')}`}
           </span>
           {canReorder && (
             <span style={{ display: 'flex', gap: 4 }}>
@@ -64,7 +65,7 @@ export default function PlayerOrderList({
                 style={arrowStyle(idx === 0)}
                 disabled={idx === 0}
                 onClick={() => move(idx, -1)}
-                aria-label="nach oben"
+                aria-label={t('nach oben')}
               >
                 ▲
               </button>
@@ -72,7 +73,7 @@ export default function PlayerOrderList({
                 style={arrowStyle(idx === order.length - 1)}
                 disabled={idx === order.length - 1}
                 onClick={() => move(idx, 1)}
-                aria-label="nach unten"
+                aria-label={t('nach unten')}
               >
                 ▼
               </button>

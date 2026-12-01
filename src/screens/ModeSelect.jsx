@@ -3,6 +3,7 @@ import { useAuth } from '../auth/AuthContext'
 import Globe from '../components/Globe'
 import { Rocket } from '../components/SpaceArt'
 import { takeGlobeHandoff } from '../lib/globeHandoff'
+import { t } from '../i18n'
 
 // --- Rakete im Orbit --------------------------------------------------------
 // Die Bahn ist ein geneigter Kreis, von leicht oben gesehen: Tiefe z = cos(phi)
@@ -248,7 +249,7 @@ export default function ModeSelect({ onSelect }) {
 
         {cards.map((mode, i) => (
           <button
-            key={mode.label}
+            key={mode.id + mode.label}
             className="mode-card reveal"
             style={{ '--accent': mode.accent, '--i': i + 1 }}
             onClick={() => onSelect(mode.id)}
@@ -256,8 +257,8 @@ export default function ModeSelect({ onSelect }) {
             <span className="mode-num" aria-hidden="true">{i + 1}</span>
             <span className="mode-icon">{mode.icon}</span>
             <span className="mode-text">
-              <span className="mode-label">{mode.label}</span>
-              <span className="mode-desc">{mode.desc}</span>
+              <span className="mode-label">{t(mode.label)}</span>
+              <span className="mode-desc">{t(mode.desc)}</span>
             </span>
             <span className="mode-go" aria-hidden="true">→</span>
           </button>
@@ -265,10 +266,10 @@ export default function ModeSelect({ onSelect }) {
 
         <div className="home-links reveal" style={{ '--i': cards.length + 1 }}>
           <button className="home-link" onClick={() => onSelect('stats')}>
-            📊 STATISTIKEN
+            📊 {t('STATISTIKEN')}
           </button>
           <button className="home-link" onClick={() => onSelect('profile')}>
-            {isLoggedIn ? '👤 KONTO' : '🔐 EINLOGGEN'}
+            {isLoggedIn ? `👤 ${t('KONTO')}` : `🔐 ${t('EINLOGGEN')}`}
           </button>
         </div>
 
@@ -282,7 +283,7 @@ export default function ModeSelect({ onSelect }) {
               textAlign: 'center',
             }}
           >
-            Angemeldet als {profile?.display_name ?? '…'}
+            {t('Angemeldet als {name}', { name: profile?.display_name ?? '…' })}
           </div>
         )}
       </div>

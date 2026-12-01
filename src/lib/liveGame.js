@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { t } from '../i18n'
 
 async function currentUserId() {
   const { data } = await supabase.auth.getUser()
@@ -10,9 +11,11 @@ async function currentUserId() {
 function friendly(error) {
   const msg = error?.message ?? String(error)
   if (/Could not find the function|function .* does not exist/i.test(msg)) {
-    return new Error('Server-Update fehlt: sql/live_games.sql in Supabase ausführen.')
+    return new Error(t('Server-Update fehlt: sql/live_games.sql in Supabase ausführen.'))
   }
-  return error instanceof Error ? error : new Error(msg)
+  // Die Fehlertexte der SQL-Funktionen sind Deutsch — als Schlüssel in en.js
+  // übersetzt (siehe i18n/index.js). Unbekannte bleiben, wie sie sind.
+  return new Error(t(msg))
 }
 
 async function rpc(name, args) {

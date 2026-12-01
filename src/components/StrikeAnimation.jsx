@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { onStrike } from '../lib/strike'
+import { t } from '../i18n'
 
 // Vollbild-Animation, wenn irgendwo eine Kategorie gestrichen wird — das
 // Gegenstück zur Kniffel-Feier. Wird einmal in main.jsx gemountet und hört
@@ -58,7 +59,7 @@ export default function StrikeAnimation() {
 
   if (!event) return null
 
-  const subtitle = [event.category, event.playerName]
+  const subtitle = [event.category && t(event.category), event.playerName]
     .filter(Boolean)
     .join(' · ')
 
@@ -150,7 +151,7 @@ export default function StrikeAnimation() {
             animation: 'strikeStamp 420ms cubic-bezier(0.2,1.4,0.35,1) 120ms both',
           }}
         >
-          GESTRICHEN
+          {t('GESTRICHEN')}
         </div>
         {subtitle && (
           <div

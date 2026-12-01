@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import Spinner from '../components/Spinner'
+import { t } from '../i18n'
+import LanguageSwitch from '../components/LanguageSwitch'
 
 function GoogleLogo() {
   return (
@@ -37,7 +39,7 @@ export default function Login() {
       // Leitet zu Google weiter; die Seite wird dabei verlassen.
       await signInWithGoogle()
     } catch (e) {
-      setError(e.message ?? 'Anmeldung fehlgeschlagen.')
+      setError(e.message ?? t('Anmeldung fehlgeschlagen.'))
       setBusy(false)
     }
   }
@@ -74,8 +76,7 @@ export default function Login() {
           maxWidth: 320,
         }}
       >
-        Melde dich an, damit deine Statistiken auf allen deinen Geräten
-        verfügbar sind.
+        {t('Melde dich an, damit deine Statistiken auf allen deinen Geräten verfügbar sind.')}
       </div>
 
       {!configured ? (
@@ -87,8 +88,7 @@ export default function Login() {
             maxWidth: 320,
           }}
         >
-          Supabase ist nicht konfiguriert (VITE_SUPABASE_URL /
-          VITE_SUPABASE_ANON_KEY fehlen). Du kannst nur lokal spielen.
+          {t('Supabase ist nicht konfiguriert (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY fehlen). Du kannst nur lokal spielen.')}
         </div>
       ) : (
         <button
@@ -115,9 +115,9 @@ export default function Login() {
         >
           <GoogleLogo />
           {busy ? (
-            <Spinner row label="Weiterleitung…" size={16} />
+            <Spinner row label={t('Weiterleitung…')} size={16} />
           ) : (
-            'Mit Google anmelden'
+            t('Mit Google anmelden')
           )}
         </button>
       )}
@@ -146,8 +146,12 @@ export default function Login() {
           cursor: 'pointer',
         }}
       >
-        Ohne Anmeldung weiterspielen
+        {t('Ohne Anmeldung weiterspielen')}
       </button>
+
+      <div style={{ marginTop: 8 }}>
+        <LanguageSwitch compact />
+      </div>
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import Spinner from '../components/Spinner'
+import { t } from '../i18n'
 
 export const NAME_CONFIRMED_KEY = 'kniffel-name-confirmed'
 
@@ -28,7 +29,7 @@ export default function ProfileSetup({ onDone }) {
       localStorage.setItem(NAME_CONFIRMED_KEY, '1')
       onDone()
     } catch (e) {
-      setError(e.message ?? 'Konnte den Namen nicht speichern.')
+      setError(e.message ?? t('Konnte den Namen nicht speichern.'))
       setBusy(false)
     }
   }
@@ -55,7 +56,7 @@ export default function ProfileSetup({ onDone }) {
           letterSpacing: 3,
         }}
       >
-        DEIN SPIELERNAME
+        {t('DEIN SPIELERNAME')}
       </div>
       <div
         style={{
@@ -65,14 +66,13 @@ export default function ProfileSetup({ onDone }) {
           maxWidth: 320,
         }}
       >
-        Trage dich im Spiel <b>genau so</b> ein — dann zählen die Spiele auf
-        deine Statistik, auf jedem Gerät.
+        {t('Trage dich im Spiel genau so ein — dann zählen die Spiele auf deine Statistik, auf jedem Gerät.')}
       </div>
 
       <input
         className="dialog-input"
         style={{ maxWidth: 340, textAlign: 'center', fontSize: 18 }}
-        placeholder="z.B. Gedeon"
+        placeholder={t('z.B. Gedeon')}
         value={name}
         onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && handleSave()}
@@ -85,12 +85,12 @@ export default function ProfileSetup({ onDone }) {
         onClick={handleSave}
         disabled={busy}
       >
-        {busy ? <Spinner row label="Speichere…" size={16} /> : 'Weiter →'}
+        {busy ? <Spinner row label={t('Speichere…')} size={16} /> : `${t('Weiter')} →`}
       </button>
 
       {profile?.handle && (
         <div style={{ color: 'var(--text-faint)', fontSize: 12 }}>
-          Dein Freund-Code: <b>{profile.handle}</b>
+          {t('Dein Freund-Code')}: <b>{profile.handle}</b>
         </div>
       )}
 

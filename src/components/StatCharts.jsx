@@ -3,6 +3,7 @@ import { currentStreak } from '../logic/stats'
 import { pairRate, strongestHabits, ORDER_INDICES } from '../logic/orderStats'
 import { topFace } from '../logic/kniffelFaces'
 import Die, { FACE_NAME } from './Die'
+import { locale, t, tn } from '../i18n'
 
 const ACCENT = 'var(--accent-cyan)'
 const GOLD = '#ffc400'
@@ -13,7 +14,7 @@ const MUTED = 'var(--text-faint)'
 
 function Empty({ text = 'Keine Daten' }) {
   return (
-    <div style={{ color: MUTED, fontSize: 13, padding: '12px 0' }}>{text}</div>
+    <div style={{ color: MUTED, fontSize: 13, padding: '12px 0' }}>{t(text)}</div>
   )
 }
 
@@ -136,7 +137,7 @@ export function Histogram({ scores }) {
         strokeDasharray="3 2"
       />
       <text x={avgX + 3} y={pad.t + 2} fill={WIN} fontSize="9">
-        Ø {avg}
+        {t('Ø')} {avg}
       </text>
     </svg>
   )
@@ -154,7 +155,7 @@ export function FormStrip({ form }) {
         {last.map((w, i) => (
           <span
             key={i}
-            title={w ? 'Sieg' : 'Niederlage'}
+            title={w ? t('Sieg') : t('Niederlage')}
             style={{
               width: 16,
               height: 16,
@@ -168,9 +169,9 @@ export function FormStrip({ form }) {
       </div>
       <div style={{ marginTop: 8, fontSize: 13, color: 'var(--text-dim)' }}>
         {streak > 0
-          ? `🔥 ${streak} ${streak === 1 ? 'Sieg' : 'Siege'} in Folge`
+          ? `🔥 ${tn(streak, '1 Sieg in Folge', '{n} Siege in Folge')}`
           : streak < 0
-            ? `${-streak} ${streak === -1 ? 'Niederlage' : 'Niederlagen'} in Folge`
+            ? tn(-streak, '1 Niederlage in Folge', '{n} Niederlagen in Folge')
             : '—'}
       </div>
     </div>
@@ -197,10 +198,14 @@ const CAT_LABEL = {
 const CAT_ORDER = [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13]
 
 const pct = (x) => `${Math.round((x ?? 0) * 100)}%`
-const de1 = (x) => (x ?? 0).toFixed(1).replace('.', ',')
+const de1 = (x) =>
+  (x ?? 0).toLocaleString(locale(), {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  })
 // Ganze Zahlen mit Tausenderpunkt — Punktesummen werden über viele Spiele
 // schnell fünfstellig. Auch von Statistics.jsx benutzt.
-export const de0 = (x) => Math.round(x ?? 0).toLocaleString('de-DE')
+export const de0 = (x) => Math.round(x ?? 0).toLocaleString(locale())
 
 // Kleine vertikale Balken für eine Verteilung: [{ label, value }]
 function MiniBars({ bars }) {
@@ -254,20 +259,20 @@ function CatRow({ label, cat }) {
   let summary
   let chart = null
   if (cat.kind === 'upper') {
-    summary = `Ø ${de1(cat.avgCount)}× · gestr. ${pct(cat.strikeRate)}`
+    summary = `${t('Ø')} ${de1(cat.avgCount)}× · ${t('gestr.')} ${pct(cat.strikeRate)}`
     chart = (
       <MiniBars
         bars={cat.dist.map((v, k) => ({ label: String(k), value: v }))}
       />
     )
   } else if (cat.kind === 'slider') {
-    summary = `Ø ${Math.round(cat.avg)} · Med ${Math.round(
+    summary = `${t('Ø')} ${Math.round(cat.avg)} · ${t('Med')} ${Math.round(
       cat.median,
     )} · Best ${cat.max} · gestr. ${pct(cat.strikeRate)}`
     const bars = sliderBars(cat.values)
     if (bars.length) chart = <MiniBars bars={bars} />
   } else {
-    summary = `${pct(cat.hitRate)} getroffen (${cat.hits}/${cat.count})`
+    summary = `${pct(cat.hitRate)} ${t('getroffen')} (${cat.hits}/${cat.count})`
     chart = (
       <div
         style={{
@@ -301,7 +306,7 @@ function CatRow({ label, cat }) {
           gap: 8,
         }}
       >
-        <span style={{ color: 'white', fontSize: 14 }}>{label}</span>
+        <span style={{ color: 'white', fontSize: 14 }}>{t(label)}</span>
         <span style={{ color: MUTED, fontSize: 11, textAlign: 'right' }}>
           {summary}
         </span>
@@ -321,9 +326,12 @@ export function CategoryStatsView({ stat }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ color: MUTED, fontSize: 12 }}>
-        Aus {stat.gamesWithCells}{' '}
-        {stat.gamesWithCells === 1 ? 'Block' : 'Blöcken'} (Extrem zählt je
-        Spalte) · Vorbonus in {pct(stat.bonusRate)}
+        {tn(
+          stat.gamesWithCells,
+          'Aus 1 Block (Extrem zählt je Spalte)',
+          'Aus {n} Blöcken (Extrem zählt je Spalte)',
+        )}{' '}
+        · {t('Vorbonus in {p}', { p: pct(stat.bonusRate) })}
       </div>
       {CAT_ORDER.filter((ci) => cats[ci]).map((ci) => (
         <CatRow key={ci} label={CAT_LABEL[ci]} cat={cats[ci]} />
@@ -390,7 +398,7 @@ export function HeadToHeadMatrix({ opponents }) {
                 color: MUTED,
               }}
             >
-              <span>Punkte</span>
+              <span>{t('Punkte')}</span>
               <span>
                 <b style={{ color: ptsColor }}>{de0(r.pointsFor)}</b>
                 {' : '}
@@ -433,7 +441,7 @@ function CatSelect({ value, onChange }) {
     >
       {ORDER_INDICES.map((ci) => (
         <option key={ci} value={ci} style={{ background: 'var(--surface-solid)' }}>
-          {CAT_LABEL[ci]}
+          {t(CAT_LABEL[ci])}
         </option>
       ))}
     </select>
@@ -461,9 +469,11 @@ export function OrderStatsView({ stat }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ color: MUTED, fontSize: 12 }}>
-        Aus {stat.gamesWithOrder}{' '}
-        {stat.gamesWithOrder === 1 ? 'Spiel' : 'Spielen'} mit erfasster
-        Reihenfolge
+        {tn(
+          stat.gamesWithOrder,
+          'Aus 1 Spiel mit erfasster Reihenfolge',
+          'Aus {n} Spielen mit erfasster Reihenfolge',
+        )}
       </div>
 
       {/* Duell-Check: kommt A wirklich vor B? */}
@@ -475,7 +485,7 @@ export function OrderStatsView({ stat }) {
         }}
       >
         <div style={{ color: 'white', fontSize: 13, marginBottom: 8 }}>
-          Kommt zuerst?
+          {t('Kommt zuerst?')}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <CatSelect value={a} onChange={setA} />
@@ -485,7 +495,7 @@ export function OrderStatsView({ stat }) {
 
         {a === b ? (
           <div style={{ color: MUTED, fontSize: 12, marginTop: 10 }}>
-            Zwei verschiedene Kategorien wählen.
+            {t('Zwei verschiedene Kategorien wählen.')}
           </div>
         ) : duel ? (
           <>
@@ -501,7 +511,7 @@ export function OrderStatsView({ stat }) {
                 {pct(duel.rate)}
               </span>
               <span style={{ color: MUTED, fontSize: 11 }}>
-                {duel.before} von {duel.total} Spielen · {v.text}
+                {t('{a} von {b} Spielen', { a: duel.before, b: duel.total })} · {t(v.text)}
               </span>
             </div>
             <div
@@ -524,7 +534,7 @@ export function OrderStatsView({ stat }) {
           </>
         ) : (
           <div style={{ color: MUTED, fontSize: 12, marginTop: 10 }}>
-            Für dieses Paar gibt es noch keine Daten.
+            {t('Für dieses Paar gibt es noch keine Daten.')}
           </div>
         )}
       </div>
@@ -532,7 +542,7 @@ export function OrderStatsView({ stat }) {
       {/* Ø-Position jeder Kategorie auf der 1–13-Achse */}
       <div>
         <div style={{ color: MUTED, fontSize: 12, marginBottom: 8 }}>
-          Ø Position im Block (früh → spät)
+          {t('Ø Position im Block (früh → spät)')}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
           {stat.ranked.map((ci) => (
@@ -548,7 +558,7 @@ export function OrderStatsView({ stat }) {
                   fontSize: 12,
                 }}
               >
-                {CAT_LABEL[ci]}
+                {t(CAT_LABEL[ci])}
               </span>
               <div
                 style={{
@@ -592,7 +602,7 @@ export function OrderStatsView({ stat }) {
       {habits.length > 0 && (
         <div>
           <div style={{ color: MUTED, fontSize: 12, marginBottom: 8 }}>
-            Stärkste Gewohnheiten
+            {t('Stärkste Gewohnheiten')}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {habits.map((h) => (
@@ -609,8 +619,8 @@ export function OrderStatsView({ stat }) {
                 }}
               >
                 <span style={{ color: 'white', fontSize: 12 }}>
-                  {CAT_LABEL[h.a]} <span style={{ color: MUTED }}>vor</span>{' '}
-                  {CAT_LABEL[h.b]}
+                  {t(CAT_LABEL[h.a])} <span style={{ color: MUTED }}>{t('vor')}</span>{' '}
+                  {t(CAT_LABEL[h.b])}
                 </span>
                 <span
                   style={{
@@ -691,14 +701,13 @@ export function KniffelFaceView({ stat }) {
       })}
 
       <div style={{ color: MUTED, fontSize: 12, marginTop: 2 }}>
-        {stat.total} {stat.total === 1 ? 'Kniffel' : 'Kniffel'}
-        {top && ` · ${FACE_NAME[top.face]} führt`}
+        {tn(stat.total, '1 Kniffel', '{n} Kniffel')}
+        {top && ` · ${t('{face} führt', { face: t(FACE_NAME[top.face]) })}`}
       </div>
 
       {stat.unknown > 0 && (
         <div style={{ color: MUTED, fontSize: 11, lineHeight: 1.5 }}>
-          Davon {stat.unknown} ohne Angabe der Augenzahl — aus Spielen, bevor sie
-          im Modal antippbar war.
+          {t('Davon {n} ohne Angabe der Augenzahl — aus Spielen, bevor sie im Modal antippbar war.', { n: stat.unknown })}
         </div>
       )}
     </div>

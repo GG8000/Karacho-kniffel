@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { onSaveEvent } from '../storage'
 import { onToast } from '../lib/toast'
 import { useAuth } from '../auth/AuthContext'
+import { t } from '../i18n'
 
 // Zeigt kurz eine Meldung an und blendet sie wieder aus. Zwei Quellen: das
 // Speichern eines Spiels (onSaveEvent) und der freie Kanal lib/toast.js, über den
@@ -24,9 +25,9 @@ export default function Toaster() {
     const off = onSaveEvent(() => {
       const online = typeof navigator !== 'undefined' ? navigator.onLine : true
       let text
-      if (!isLoggedIn) text = '✓ Lokal gespeichert'
-      else if (online) text = '✓ Gespeichert – Upload läuft im Hintergrund'
-      else text = '📴 Offline gespeichert – wird bei Internet hochgeladen'
+      if (!isLoggedIn) text = t('✓ Lokal gespeichert')
+      else if (online) text = t('✓ Gespeichert – Upload läuft im Hintergrund')
+      else text = t('📴 Offline gespeichert – wird bei Internet hochgeladen')
       show({ text }, 2500)
     })
     return off

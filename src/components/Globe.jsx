@@ -14,6 +14,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import { Planet } from './SpaceArt'
 import { loadGlobeTexture, pickTextureWidth } from '../lib/globeTexture'
 import { VERT, buildFrag } from '../lib/globeShader'
+import { t } from '../i18n'
 
 // Durchmesser der Kugel / Kantenlänge des Canvas. Der Rest ist Platz für den
 // Atmosphären-Halo. Mittelpunkt der Kugel = Mittelpunkt des Canvas, Radius =
@@ -370,7 +371,7 @@ const Globe = forwardRef(function Globe(
     ? {
         role: 'button',
         tabIndex: 0,
-        'aria-label': label,
+        'aria-label': t(label),
         onClick: onTap,
         onKeyDown: (e) => {
           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(e) }

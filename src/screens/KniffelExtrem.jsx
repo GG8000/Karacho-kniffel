@@ -23,6 +23,7 @@ import { saveGame, toParticipants } from "../storage";
 import { useRatingPreview } from "../lib/useRatingPreview";
 import RatingDelta from "../components/RatingDelta";
 import { useShowTotals, TOTAL_ROWS } from "../lib/liveTotals";
+import { t } from "../i18n";
 
 function refreshTotals(playerScores) {
   const now = Date.now();
@@ -290,7 +291,7 @@ export default function KniffelExtrem({ onExit }) {
       return;
     }
     if (!requestEdit(`${pIdx}:${block}:${cIdx}`, !!prev)) {
-      showToast({ text: "Nochmal tippen zum Ändern" });
+      showToast({ text: t("Nochmal tippen zum Ändern") });
       return;
     }
     // Außerhalb des Updaters, sonst feuert die Streich-Animation im StrictMode
@@ -467,11 +468,11 @@ export default function KniffelExtrem({ onExit }) {
               letterSpacing: 3,
             }}
           >
-            🔥 KNIFFEL EXTREM
+            🔥 {t("KNIFFEL EXTREM")}
           </div>
         </div>
         <div style={{ color: "var(--text-dim)", fontSize: 13 }}>
-          Drei Blöcke gleichzeitig — von oben, von unten, normal.
+          {t("Drei Blöcke gleichzeitig — von oben, von unten, normal.")}
         </div>
 
         {players.map((name, i) => (
@@ -489,7 +490,7 @@ export default function KniffelExtrem({ onExit }) {
             <span>{name}</span>
             {identities[i] && (
               <span
-                title="Verknüpfter Account — bekommt das Spiel auf die eigene Statistik"
+                title={t("Verknüpfter Account — bekommt das Spiel auf die eigene Statistik")}
                 style={{ color: "var(--lilac)" }}
               >
                 ☁
@@ -500,7 +501,7 @@ export default function KniffelExtrem({ onExit }) {
 
         <input
           className="dialog-input"
-          placeholder="Name..."
+          placeholder={t("Name...")}
           value={newName}
           onChange={(e) => {
             setNewName(e.target.value);
@@ -525,7 +526,9 @@ export default function KniffelExtrem({ onExit }) {
         />
 
         <button className="btn-outline" onClick={addPlayer}>
-          {pending ? `„${pending.display_name}" hinzufügen ☁` : "Spieler hinzufügen"}
+          {pending
+            ? `${t('„{name}" hinzufügen', { name: pending.display_name })} ☁`
+            : t("Spieler hinzufügen")}
         </button>
 
         {friendDialog && (
@@ -542,7 +545,7 @@ export default function KniffelExtrem({ onExit }) {
             style={{ marginTop: "auto" }}
             onClick={() => setPhase("game")}
           >
-            SPIEL STARTEN →
+            {t("SPIEL STARTEN")} →
           </button>
         )}
       </div>
@@ -578,7 +581,7 @@ export default function KniffelExtrem({ onExit }) {
             letterSpacing: 3,
           }}
         >
-          AUSWERTUNG
+          {t("AUSWERTUNG")}
         </div>
 
         {results.map((r, i) => (
@@ -630,7 +633,7 @@ export default function KniffelExtrem({ onExit }) {
             marginTop: 4,
           }}
         >
-          Fehler eingetragen?
+          {t("Fehler eingetragen?")}
         </div>
 
         <div
@@ -643,7 +646,7 @@ export default function KniffelExtrem({ onExit }) {
         >
           {/* Zurück zum Spiel ohne zu speichern */}
           <button className="btn-outline" onClick={() => setShowResult(false)}>
-            ✏️ Korrektur
+            ✏️ {t("Korrektur")}
           </button>
           {/* Nochmal — speichert und startet dieselbe Runde neu */}
           <button
@@ -651,7 +654,7 @@ export default function KniffelExtrem({ onExit }) {
             onClick={handleRepeat}
             disabled={saving}
           >
-            🔁 Nochmal
+            🔁 {t("Nochmal")}
           </button>
           {/* Speichern + Menü */}
           <button
@@ -659,7 +662,7 @@ export default function KniffelExtrem({ onExit }) {
             onClick={handleSaveAndExit}
             disabled={saving}
           >
-            Weiter →
+            {t("Weiter")} →
           </button>
         </div>
       </div>
@@ -694,10 +697,10 @@ export default function KniffelExtrem({ onExit }) {
         >
           ←
         </button>
-        🔥 EXTREM
+        🔥 {t("EXTREM")}
         <button
           onClick={openGuide}
-          aria-label="Anleitung"
+          aria-label={t("Anleitung")}
           style={{
             background: "none",
             border: "none",
@@ -735,7 +738,7 @@ export default function KniffelExtrem({ onExit }) {
               letterSpacing: 0.5,
             }}
           >
-            KAT
+            {t("KAT")}
           </div>
           {CATS_NORMAL.map((cat, i) =>
             showTotals || !TOTAL_ROWS.has(i) ? (
@@ -744,7 +747,7 @@ export default function KniffelExtrem({ onExit }) {
                 className={`cat-cell${turnRows.has(i) ? " is-turn-row" : ""}`}
                 style={{ flex: "none" }}
               >
-                {cat}
+                {t(cat)}
               </div>
             ) : null,
           )}
@@ -817,18 +820,18 @@ export default function KniffelExtrem({ onExit }) {
 
       <div className="footer">
         <button className="btn-danger" onClick={() => setRestartDialog(true)}>
-          RESTART
+          {t("RESTART")}
         </button>
         <button
           className="btn-undo"
           onClick={handleUndo}
           disabled={!canUndo}
-          aria-label="Letzten Eintrag rückgängig machen"
+          aria-label={t("Letzten Eintrag rückgängig machen")}
         >
           ↶
         </button>
         <button className="btn-primary" onClick={openResult}>
-          AUSWERTEN →
+          {t("AUSWERTEN")} →
         </button>
       </div>
 
@@ -855,16 +858,16 @@ export default function KniffelExtrem({ onExit }) {
           }
         >
           <div className="dialog">
-            <div className="dialog-title">Abbrechen?</div>
+            <div className="dialog-title">{t("Abbrechen?")}</div>
             <div className="dialog-actions">
               <button
                 className="btn-outline"
                 onClick={() => setRestartDialog(false)}
               >
-                Weiter spielen
+                {t("Weiter spielen")}
               </button>
               <button className="btn-danger" onClick={handleRestart}>
-                Beenden
+                {t("Beenden")}
               </button>
             </div>
           </div>

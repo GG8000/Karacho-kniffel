@@ -33,6 +33,7 @@ import {
   mergePlayer,
 } from '../lib/statRules'
 import Spinner from '../components/Spinner'
+import { t, tn } from '../i18n'
 
 const MEDALS = ['🥇', '🥈', '🥉']
 
@@ -147,7 +148,7 @@ export default function Statistics({ onBack }) {
     try {
       setRules(await fn())
     } catch (e) {
-      setRuleError(e?.message ?? 'Regel konnte nicht gespeichert werden.')
+      setRuleError(e?.message ?? t('Regel konnte nicht gespeichert werden.'))
     }
   }
 
@@ -185,7 +186,7 @@ export default function Statistics({ onBack }) {
   )
 
   if (history === null)
-    return shell(<Spinner label="Lade Statistiken…" />)
+    return shell(<Spinner label={t('Lade Statistiken…')} />)
 
   const players = Object.values(stats)
   const selectedPlayer = selected ? stats[selected] : null
@@ -247,7 +248,7 @@ export default function Statistics({ onBack }) {
           marginBottom: 8,
         }}
       >
-        {title}
+        {t(title)}
       </div>
       {node}
     </div>
@@ -277,7 +278,7 @@ export default function Statistics({ onBack }) {
         >
           ←
         </button>
-        📊 STATISTIKEN
+        📊 {t('STATISTIKEN')}
         <div style={{ width: 40 }} />
       </div>
 
@@ -299,12 +300,15 @@ export default function Statistics({ onBack }) {
           }}
         >
           <span style={{ flex: 1, minWidth: 180 }}>
-            ☁️ {sync.pending}{' '}
-            {sync.pending === 1 ? 'Spiel ist' : 'Spiele sind'} nur auf diesem
-            Gerät und fehlen auf deinen anderen.
+            ☁️{' '}
+            {tn(
+              sync.pending,
+              '1 Spiel ist nur auf diesem Gerät und fehlt auf deinen anderen.',
+              '{n} Spiele sind nur auf diesem Gerät und fehlen auf deinen anderen.',
+            )}
             {sync.error && (
               <span style={{ display: 'block', color: 'var(--danger-ink)' }}>
-                Fehler: {sync.error}
+                {t('Fehler')}: {sync.error}
               </span>
             )}
           </span>
@@ -314,7 +318,7 @@ export default function Statistics({ onBack }) {
             disabled={syncing}
             onClick={() => setReloadTick((t) => t + 1)}
           >
-            {syncing ? 'Lädt…' : 'Jetzt hochladen'}
+            {syncing ? t('Lädt…') : t('Jetzt hochladen')}
           </button>
         </div>
       )}
@@ -346,7 +350,7 @@ export default function Statistics({ onBack }) {
                 color: tab === id ? 'white' : 'var(--text-dim)',
               }}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
@@ -365,7 +369,7 @@ export default function Statistics({ onBack }) {
         {showModeSwitch && (
           <div
             role="tablist"
-            aria-label="Wertung"
+            aria-label={t('Wertung')}
             style={{
               display: 'flex',
               gap: 4,
@@ -397,7 +401,7 @@ export default function Statistics({ onBack }) {
                   color: statMode === id ? 'white' : 'var(--text-dim)',
                 }}
               >
-                {label}
+                {t(label)}
               </button>
             ))}
           </div>
@@ -412,8 +416,10 @@ export default function Statistics({ onBack }) {
               padding: '32px 0',
             }}
           >
-            📊 Noch keine {statMode === 'extrem' ? 'Extrem-' : ''}Spiele
-            gespeichert.
+            📊{' '}
+            {statMode === 'extrem'
+              ? t('Noch keine Extrem-Spiele gespeichert.')
+              : t('Noch keine Spiele gespeichert.')}
           </div>
         )}
 
@@ -434,7 +440,7 @@ export default function Statistics({ onBack }) {
                   {selectedPlayer.name}
                 </div>
                 <div style={{ color: 'var(--text-faint)', fontSize: 11, letterSpacing: 1 }}>
-                  {statMode === 'extrem' ? '🔥 KNIFFEL EXTREM' : '🎲 KNIFFEL'}
+                  {statMode === 'extrem' ? `🔥 ${t('KNIFFEL EXTREM')}` : '🎲 KNIFFEL'}
                 </div>
               </div>
               <div style={{ textAlign: 'right' }}>
@@ -472,7 +478,7 @@ export default function Statistics({ onBack }) {
                   color: 'white',
                 }}
               >
-                <span style={{ color: 'var(--text-dim)' }}>{label}</span>
+                <span style={{ color: 'var(--text-dim)' }}>{t(label)}</span>
                 <span style={{ fontWeight: 'bold' }}>{value}</span>
               </div>
             ))}
@@ -511,11 +517,10 @@ export default function Statistics({ onBack }) {
           // ---- Städte ----
           <>
             <div style={{ color: 'var(--text-faint)', fontSize: 12 }}>
-              Woher gekniffelt wird — ohne Namen und ohne Konto-Bezug. Abschalten
-              unter 👤 Konto.
+              {t('Woher gekniffelt wird — ohne Namen und ohne Konto-Bezug. Abschalten unter 👤 Konto.')}
             </div>
             {cities === null ? (
-              <Spinner label="Lade Städte…" />
+              <Spinner label={t('Lade Städte…')} />
             ) : (
               <CityMap cities={cities} />
             )}
@@ -551,7 +556,7 @@ export default function Statistics({ onBack }) {
                       letterSpacing: 2,
                     }}
                   >
-                    {me.id === accountKey ? 'DEINE BILANZ' : 'BILANZ VON'}
+                    {me.id === accountKey ? t('DEINE BILANZ') : t('BILANZ VON')}
                   </span>
                   {/* Angemeldet steht das eigene Konto fest; sonst wählbar. */}
                   {me.id === accountKey ? (
@@ -602,7 +607,7 @@ export default function Statistics({ onBack }) {
                     marginBottom: 10,
                   }}
                 >
-                  HÄUFIGSTER KNIFFEL
+                  {t('HÄUFIGSTER KNIFFEL')}
                 </div>
                 <KniffelFaceView stat={faceStats.__global} />
               </div>
@@ -610,8 +615,8 @@ export default function Statistics({ onBack }) {
 
             {players.length > 0 && (
               <div style={{ color: 'var(--text-faint)', fontSize: 12 }}>
-                Rating aus euren gemeinsamen Spielen{' '}
-                {isLoggedIn ? '· ☁ = Account' : ''}
+                {t('Rating aus euren gemeinsamen Spielen')}{' '}
+                {isLoggedIn ? `· ☁ = ${t('Account')}` : ''}
               </div>
             )}
             {ranked.map((p, i) => (
@@ -647,7 +652,7 @@ export default function Statistics({ onBack }) {
                 </span>
                 <div style={{ flex: 1, textAlign: 'left' }}>
                   <div style={{ fontWeight: 'bold', fontSize: 15 }}>
-                    {p.name} {p.isAccount && <span title="Account">☁</span>}
+                    {p.name} {p.isAccount && <span title={t('Account')}>☁</span>}
                   </div>
                   <div
                     style={{
@@ -656,8 +661,8 @@ export default function Statistics({ onBack }) {
                       marginTop: 2,
                     }}
                   >
-                    {p.gamesPlayed} Sp · {p.wins} S ·{' '}
-                    {Math.round(p.winRate * 100)}% · Ø{p.avgScore}
+                    {t('{g} Sp · {w} S', { g: p.gamesPlayed, w: p.wins })} ·{' '}
+                    {Math.round(p.winRate * 100)}% · {t('Ø')} {p.avgScore}
                   </div>
                 </div>
                 <div
@@ -682,8 +687,8 @@ export default function Statistics({ onBack }) {
             >
               <span style={{ flex: 1 }}>
                 {isLoggedIn
-                  ? '☁ = geräteübergreifend · Freund-Code unter 👤 Konto'
-                  : 'Nicht angemeldet — Statistiken nur auf diesem Gerät.'}
+                  ? t('☁ = geräteübergreifend · Freund-Code unter 👤 Konto')
+                  : t('Nicht angemeldet — Statistiken nur auf diesem Gerät.')}
               </span>
               {(players.length > 0 || ruleEntries.length > 0) && (
                 <button
@@ -703,17 +708,14 @@ export default function Statistics({ onBack }) {
                     flexShrink: 0,
                   }}
                 >
-                  {manage ? 'Fertig' : '⚙ Verwalten'}
+                  {manage ? t('Fertig') : `⚙ ${t('Verwalten')}`}
                 </button>
               )}
             </div>
 
             {manage && (
               <div style={{ color: 'var(--text-faint)', fontSize: 12 }}>
-                Zusammenlegen führt zwei Namen zu einem Spieler zusammen,
-                Entfernen nimmt einen ganz aus der Auswertung. Beides betrifft
-                nur die Statistik — die Spiele selbst bleiben erhalten, und
-                zurücknehmen kannst du es jederzeit.
+                {t('Zusammenlegen führt zwei Namen zu einem Spieler zusammen, Entfernen nimmt einen ganz aus der Auswertung. Beides betrifft nur die Statistik — die Spiele selbst bleiben erhalten, und zurücknehmen kannst du es jederzeit.')}
               </div>
             )}
 
@@ -741,7 +743,7 @@ export default function Statistics({ onBack }) {
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 'bold', fontSize: 16 }}>
                     {p.name}{' '}
-                    {p.isAccount && <span title="geräteübergreifend">☁</span>}
+                    {p.isAccount && <span title={t('geräteübergreifend')}>☁</span>}
                   </div>
                   <div
                     style={{
@@ -750,7 +752,8 @@ export default function Statistics({ onBack }) {
                       marginTop: 2,
                     }}
                   >
-                    {p.gamesPlayed} Spiele · {p.wins} Siege
+                    {tn(p.gamesPlayed, '1 Spiel', '{n} Spiele')} ·{' '}
+                    {tn(p.wins, '1 Sieg', '{n} Siege')}
                   </div>
                 </div>
                 {manage ? (
@@ -772,7 +775,7 @@ export default function Statistics({ onBack }) {
                         opacity: players.length < 2 ? 0.4 : 1,
                       }}
                     >
-                      ⇄ Zusammenlegen
+                      ⇄ {t('Zusammenlegen')}
                     </button>
                     <button
                       onClick={() => {
@@ -789,7 +792,7 @@ export default function Statistics({ onBack }) {
                         cursor: 'pointer',
                       }}
                     >
-                      ✕ Entfernen
+                      ✕ {t('Entfernen')}
                     </button>
                   </div>
                 ) : (
@@ -808,7 +811,7 @@ export default function Statistics({ onBack }) {
                     marginBottom: 8,
                   }}
                 >
-                  REGELN
+                  {t('REGELN')}
                 </div>
                 {ruleEntries.map((r) => (
                   <div
@@ -826,13 +829,13 @@ export default function Statistics({ onBack }) {
                     <span style={{ flex: 1, minWidth: 0 }}>
                       {r.kind === 'merge' ? (
                         <>
-                          <b>{labelFor(r.key)}</b> zählt zu{' '}
+                          <b>{labelFor(r.key)}</b> {t('zählt zu')}{' '}
                           <b>{labelFor(r.target)}</b>
                         </>
                       ) : (
                         <>
-                          <b>{labelFor(r.key)}</b> ist aus der Auswertung
-                          entfernt
+                          <b>{labelFor(r.key)}</b>{' '}
+                          {t('ist aus der Auswertung entfernt')}
                         </>
                       )}
                     </span>
@@ -848,7 +851,7 @@ export default function Statistics({ onBack }) {
                         flexShrink: 0,
                       }}
                     >
-                      Rückgängig
+                      {t('Rückgängig')}
                     </button>
                   </div>
                 ))}
@@ -867,7 +870,7 @@ export default function Statistics({ onBack }) {
                   cursor: 'pointer',
                 }}
               >
-                Lokalen Verlauf löschen
+                {t('Lokalen Verlauf löschen')}
               </button>
             )}
           </>
@@ -879,11 +882,10 @@ export default function Statistics({ onBack }) {
         <div className="dialog-overlay">
           <div className="dialog">
             <div className="dialog-title">
-              {labelFor(mergeFrom)} zählt künftig zu …
+              {t('{name} zählt künftig zu …', { name: labelFor(mergeFrom) })}
             </div>
             <div style={{ color: 'var(--text-dim)', fontSize: 14 }}>
-              Alle Spiele von {labelFor(mergeFrom)} werden dem gewählten Spieler
-              zugerechnet. Rückgängig machen kannst du das jederzeit.
+              {t('Alle Spiele von {name} werden dem gewählten Spieler zugerechnet. Rückgängig machen kannst du das jederzeit.', { name: labelFor(mergeFrom) })}
             </div>
             <div
               style={{
@@ -896,14 +898,14 @@ export default function Statistics({ onBack }) {
               }}
             >
               {players
-                .filter((t) => t.id !== mergeFrom)
-                .map((t) => (
+                .filter((target) => target.id !== mergeFrom)
+                .map((target) => (
                   <button
-                    key={t.id}
+                    key={target.id}
                     onClick={() => {
                       const from = mergeFrom
                       setMergeFrom(null)
-                      runRule(() => mergePlayer(from, t.id, rules))
+                      runRule(() => mergePlayer(from, target.id, rules))
                     }}
                     style={{
                       background: 'var(--card-bg)',
@@ -916,7 +918,7 @@ export default function Statistics({ onBack }) {
                       cursor: 'pointer',
                     }}
                   >
-                    {t.name} {t.isAccount && '☁'}
+                    {target.name} {target.isAccount && '☁'}
                     <span
                       style={{
                         color: 'var(--text-faint)',
@@ -924,14 +926,14 @@ export default function Statistics({ onBack }) {
                       }}
                     >
                       {' '}
-                      · {t.gamesPlayed} Spiele
+                      · {tn(target.gamesPlayed, '1 Spiel', '{n} Spiele')}
                     </span>
                   </button>
                 ))}
             </div>
             <div className="dialog-actions">
               <button className="btn-outline" onClick={() => setMergeFrom(null)}>
-                Abbrechen
+                {t('Abbrechen')}
               </button>
             </div>
           </div>
@@ -943,17 +945,14 @@ export default function Statistics({ onBack }) {
         <div className="dialog-overlay">
           <div className="dialog">
             <div className="dialog-title">
-              {labelFor(hideKey)} aus der Statistik nehmen?
+              {t('{name} aus der Statistik nehmen?', { name: labelFor(hideKey) })}
             </div>
             <div style={{ color: 'var(--text-dim)', fontSize: 14 }}>
-              Der Spieler verschwindet aus Rangliste, Head-to-Head und
-              Monatsrückblick, und die betroffenen Spiele werden gewertet, als
-              hätte er nie mitgespielt. Die Spiele selbst bleiben erhalten — du
-              kannst das jederzeit zurücknehmen.
+              {t('Der Spieler verschwindet aus Rangliste, Head-to-Head und Monatsrückblick, und die betroffenen Spiele werden gewertet, als hätte er nie mitgespielt. Die Spiele selbst bleiben erhalten — du kannst das jederzeit zurücknehmen.')}
             </div>
             <div className="dialog-actions">
               <button className="btn-outline" onClick={() => setHideKey(null)}>
-                Abbrechen
+                {t('Abbrechen')}
               </button>
               <button
                 className="btn-danger"
@@ -963,7 +962,7 @@ export default function Statistics({ onBack }) {
                   runRule(() => hidePlayer(key))
                 }}
               >
-                Entfernen
+                {t('Entfernen')}
               </button>
             </div>
           </div>
@@ -973,17 +972,16 @@ export default function Statistics({ onBack }) {
       {clearDialog && (
         <div className="dialog-overlay">
           <div className="dialog">
-            <div className="dialog-title">Lokalen Verlauf löschen?</div>
+            <div className="dialog-title">{t('Lokalen Verlauf löschen?')}</div>
             <div style={{ color: 'var(--text-dim)', fontSize: 14 }}>
-              Löscht nur den Zwischenspeicher auf diesem Gerät. Bereits
-              synchronisierte Spiele bleiben in der Cloud.
+              {t('Löscht nur den Zwischenspeicher auf diesem Gerät. Bereits synchronisierte Spiele bleiben in der Cloud.')}
             </div>
             <div className="dialog-actions">
               <button
                 className="btn-outline"
                 onClick={() => setClearDialog(false)}
               >
-                Abbrechen
+                {t('Abbrechen')}
               </button>
               <button
                 className="btn-danger"
@@ -993,7 +991,7 @@ export default function Statistics({ onBack }) {
                   onBack()
                 }}
               >
-                Löschen
+                {t('Löschen')}
               </button>
             </div>
           </div>

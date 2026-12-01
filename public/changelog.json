@@ -1,0 +1,20 @@
+[
+  {
+    "date": "2026-12-01T16:37:00+01:00",
+    "items": [
+      "Die App gibt es jetzt auch auf Englisch: umstellen unter 👤 Konto → Sprache."
+    ],
+    "en": [
+      "The app is now also available in English: switch under 👤 Account → Language."
+    ]
+  },
+  {
+    "date": "2026-12-01T16:28:00+01:00",
+    "items": [
+      "Kniffel Extrem hat eine eigene Statistik: Rangliste, Rating, Ø und Bestleistung zählen getrennt von normalen Spielen. Umschalten oben in Rangliste und Spieler."
+    ],
+    "en": [
+      "Kniffel Extreme has its own statistics: leaderboard, rating, average and best score are counted separately from normal games. Switch at the top of Leaderboard and Players."
+    ]
+  }
+]

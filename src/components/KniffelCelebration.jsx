@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { onKniffel } from '../lib/celebrate'
 import Die, { FACE_NAME } from './Die'
+import { t } from '../i18n'
 
 const DURATION = 2600 // gesamte Feier inkl. Ausblenden
 const FADE = 400
@@ -80,8 +81,8 @@ export default function KniffelCelebration() {
 
   const subtitle =
     event.kind === 'upper'
-      ? `5 × ${FACE_NAME[face]}`
-      : `5 × ${FACE_NAME[face]} · +50 Punkte`
+      ? `5 × ${t(FACE_NAME[face])}`
+      : `5 × ${t(FACE_NAME[face])} · ${t('+50 Punkte')}`
 
   return (
     <div

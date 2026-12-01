@@ -18,6 +18,7 @@ import { saveGame, toParticipants } from "../storage";
 import { useRatingPreview } from "../lib/useRatingPreview";
 import RatingDelta from "../components/RatingDelta";
 import { useShowTotals, TOTAL_ROWS } from "../lib/liveTotals";
+import { t } from "../i18n";
 
 function refreshTotals(playerScores) {
   const now = Date.now();
@@ -130,7 +131,7 @@ export default function LuckyScoreGame({ onExit }) {
       return;
     }
     if (!requestEdit(`${pIdx}:${cIdx}`, !!prev)) {
-      showToast({ text: "Nochmal tippen zum Ändern" });
+      showToast({ text: t("Nochmal tippen zum Ändern") });
       return;
     }
     // Außerhalb des Updaters, sonst feuert die Streich-Animation im StrictMode
@@ -245,7 +246,7 @@ export default function LuckyScoreGame({ onExit }) {
         </div>
 
         <div style={{ color: "var(--text-dim)", fontSize: 13 }}>
-          Jeder tippt seinen Score — wer am nächsten dran ist gewinnt.
+          {t("Jeder tippt seinen Score — wer am nächsten dran ist gewinnt.")}
         </div>
 
         {players.map((name, i) => (
@@ -264,7 +265,7 @@ export default function LuckyScoreGame({ onExit }) {
               {name}{" "}
               {identities[i] && (
                 <span
-                  title="Verknüpfter Account — bekommt das Spiel auf die eigene Statistik"
+                  title={t("Verknüpfter Account — bekommt das Spiel auf die eigene Statistik")}
                   style={{ color: "var(--lilac)" }}
                 >
                   ☁
@@ -272,7 +273,7 @@ export default function LuckyScoreGame({ onExit }) {
               )}
             </span>
             <span style={{ color: "var(--lilac)", fontWeight: "bold" }}>
-              Tipp: {predictions[i]}
+              {t("Tipp")}: {predictions[i]}
             </span>
           </div>
         ))}
@@ -280,7 +281,7 @@ export default function LuckyScoreGame({ onExit }) {
         <input
           ref={inputRef}
           className="dialog-input"
-          placeholder="Name..."
+          placeholder={t("Name...")}
           value={newName}
           onChange={(e) => {
             setNewName(e.target.value);
@@ -289,7 +290,7 @@ export default function LuckyScoreGame({ onExit }) {
         />
         <input
           className="dialog-input"
-          placeholder="Score-Tipp (z.B. 250)..."
+          placeholder={t("Score-Tipp (z.B. 250)...")}
           type="number"
           value={newPrediction}
           onChange={(e) => setNewPrediction(e.target.value)}
@@ -312,8 +313,8 @@ export default function LuckyScoreGame({ onExit }) {
 
         <button className="btn-outline" onClick={addPlayer}>
           {pending
-            ? `„${pending.display_name}" hinzufügen ☁`
-            : "Spieler hinzufügen"}
+            ? `${t('„{name}" hinzufügen', { name: pending.display_name })} ☁`
+            : t("Spieler hinzufügen")}
         </button>
 
         {friendDialog && (
@@ -330,7 +331,7 @@ export default function LuckyScoreGame({ onExit }) {
             style={{ marginTop: "auto" }}
             onClick={() => setPhase("game")}
           >
-            SPIEL STARTEN →
+            {t("SPIEL STARTEN")} →
           </button>
         )}
       </div>
@@ -371,7 +372,7 @@ export default function LuckyScoreGame({ onExit }) {
             letterSpacing: 3,
           }}
         >
-          AUSWERTUNG
+          {t("AUSWERTUNG")}
         </div>
 
         {results.map((r, i) => (
@@ -398,7 +399,7 @@ export default function LuckyScoreGame({ onExit }) {
               {r.name}
             </div>
             <div style={{ color: "var(--text-dim)", fontSize: 13 }}>
-              Tipp: {r.pred} · Erreicht: {r.total} · Abweichung: {r.diff}
+              {t("Tipp")}: {r.pred} · {t("Erreicht")}: {r.total} · {t("Abweichung")}: {r.diff}
             </div>
             {ratingRows[r.pIdx] && (
               <RatingDelta {...ratingRows[r.pIdx]} index={i} />
@@ -413,17 +414,17 @@ export default function LuckyScoreGame({ onExit }) {
             marginTop: 4,
           }}
         >
-          Fehler eingetragen?
+          {t("Fehler eingetragen?")}
         </div>
 
         <div style={{ display: "flex", gap: 12 }}>
           {/* Zurück zum Spiel ohne zu speichern */}
           <button className="btn-outline" onClick={() => setPhase("game")}>
-            ✏️ Korrektur
+            ✏️ {t("Korrektur")}
           </button>
           {/* Speichern + beenden */}
           <button className="btn-primary" onClick={handleSaveAndExit}>
-            Weiter →
+            {t("Weiter")} →
           </button>
         </div>
       </div>
@@ -450,7 +451,7 @@ export default function LuckyScoreGame({ onExit }) {
         🔮 LUCKY SCORE
         <button
           onClick={openGuide}
-          aria-label="Anleitung"
+          aria-label={t("Anleitung")}
           style={{
             background: "none",
             border: "none",
@@ -466,11 +467,11 @@ export default function LuckyScoreGame({ onExit }) {
 
       <div className="game-area">
         <div className="categories-column">
-          <div className="cat-header">KAT</div>
+          <div className="cat-header">{t("KAT")}</div>
           {CATEGORIES.map((cat, i) =>
             showTotals || !TOTAL_ROWS.has(i) ? (
               <div key={i} className="cat-cell">
-                {cat}
+                {t(cat)}
               </div>
             ) : null,
           )}
@@ -492,18 +493,18 @@ export default function LuckyScoreGame({ onExit }) {
 
       <div className="footer">
         <button className="btn-danger" onClick={() => setRestartDialog(true)}>
-          RESTART
+          {t("RESTART")}
         </button>
         <button
           className="btn-undo"
           onClick={handleUndo}
           disabled={!canUndo}
-          aria-label="Letzten Eintrag rückgängig machen"
+          aria-label={t("Letzten Eintrag rückgängig machen")}
         >
           ↶
         </button>
         <button className="btn-primary" onClick={() => setPhase("result")}>
-          AUSWERTEN →
+          {t("AUSWERTEN")} →
         </button>
       </div>
 
@@ -530,16 +531,16 @@ export default function LuckyScoreGame({ onExit }) {
           }
         >
           <div className="dialog">
-            <div className="dialog-title">Abbrechen?</div>
+            <div className="dialog-title">{t("Abbrechen?")}</div>
             <div className="dialog-actions">
               <button
                 className="btn-outline"
                 onClick={() => setRestartDialog(false)}
               >
-                Weiter spielen
+                {t("Weiter spielen")}
               </button>
               <button className="btn-danger" onClick={handleRestart}>
-                Beenden
+                {t("Beenden")}
               </button>
             </div>
           </div>

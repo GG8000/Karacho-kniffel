@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { t } from '../i18n'
 
 // Kamera-Scanner für Freund-Codes. html5-qrcode wird dynamisch geladen,
 // damit die Scanner-Library nicht im Haupt-Bundle landet.
@@ -28,7 +29,7 @@ export default function QrScanner({ onScan, onClose }) {
           () => {}, // Frame-Fehler ignorieren (kein Code im Bild)
         )
       } catch (e) {
-        if (!cancelled) setError(e?.message ?? 'Kamera nicht verfügbar.')
+        if (!cancelled) setError(e?.message ?? t('Kamera nicht verfügbar.'))
       }
     })()
 
@@ -49,11 +50,10 @@ export default function QrScanner({ onScan, onClose }) {
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <div className="dialog" style={{ gap: 14 }}>
-        <div className="dialog-title">Freund-Code scannen</div>
+        <div className="dialog-title">{t('Freund-Code scannen')}</div>
         {error ? (
           <div style={{ color: 'var(--danger-ink)', fontSize: 13 }}>
-            {error} Erlaube der App den Kamerazugriff oder tippe den Code
-            manuell ein.
+            {error} {t('Erlaube der App den Kamerazugriff oder tippe den Code manuell ein.')}
           </div>
         ) : (
           <div
@@ -62,7 +62,7 @@ export default function QrScanner({ onScan, onClose }) {
               fontSize: 13,
             }}
           >
-            Halte den QR-Code deines Freundes vor die Kamera.
+            {t('Halte den QR-Code deines Freundes vor die Kamera.')}
           </div>
         )}
         <div
@@ -76,7 +76,7 @@ export default function QrScanner({ onScan, onClose }) {
         />
         <div className="dialog-actions">
           <button className="btn-outline" onClick={onClose}>
-            Abbrechen
+            {t('Abbrechen')}
           </button>
         </div>
       </div>

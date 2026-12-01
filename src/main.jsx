@@ -11,6 +11,7 @@ import { AuthProvider } from './auth/AuthContext'
 import Toaster from './components/Toaster'
 import KniffelCelebration from './components/KniffelCelebration'
 import StrikeAnimation from './components/StrikeAnimation'
+import BonusAnimation from './components/BonusAnimation'
 import UpdatePrompt from './components/UpdatePrompt'
 import Guide from './components/Guide'
 import { useLang } from './i18n'
@@ -35,6 +36,8 @@ function Root() {
       <KniffelCelebration />
       {/* Gegenstück dazu: die Streich-Animation, ebenfalls aus jedem Modus */}
       <StrikeAnimation />
+      {/* Und der Bonus im oberen Teil (≥ 63) */}
+      <BonusAnimation />
       {/* Die Anleitung ebenso: der "?"-Knopf steht in jeder Spielansicht */}
       <Guide />
       {/* Registriert den Service Worker und meldet neue Builds */}

@@ -1,5 +1,16 @@
 [
   {
+    "date": "2026-12-01T22:50:00+01:00",
+    "items": [
+      "Online: Wer oben genau drei Würfel einträgt, bekommt nicht mehr fälschlich die Streich-Animation. Sie kommt nur noch beim echten Streichen.",
+      "Neue Animation, sobald jemand den Bonus im oberen Teil (63 Punkte) geschafft hat. Sie kommt pro Spalte nur einmal."
+    ],
+    "en": [
+      "Online: entering exactly three dice in the upper section no longer wrongly plays the strike animation. It now only plays when you actually strike a box.",
+      "New animation as soon as someone reaches the upper-section bonus (63 points). It plays only once per column."
+    ]
+  },
+  {
     "date": "2026-12-01T16:37:00+01:00",
     "items": [
       "Die App gibt es jetzt auch auf Englisch: umstellen unter 👤 Konto → Sprache."

@@ -555,4 +555,6 @@ export default {
   "🗑 Löschen": "🗑 Delete",
   "🗺️ Städte": "🗺️ Cities",
   "🥇 Bestleistung": "🥇 Best score",
+  "BONUS!": "BONUS!",
+  "+35 Punkte": "+35 points",
 }

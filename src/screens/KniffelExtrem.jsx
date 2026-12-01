@@ -14,6 +14,7 @@ import {
   nextCellState,
 } from "../logic/kniffel";
 import { armStrike } from "../lib/strike";
+import { EXTREM_BLOCKS, useBonusWatch } from "../lib/bonus";
 import { cancelCellEvent } from "../lib/pendingCell";
 import { showToast } from "../lib/toast";
 import { openGuide } from "../lib/guide";
@@ -163,6 +164,18 @@ export default function KniffelExtrem({ onExit }) {
   const [newName, setNewName] = useState("");
   // Punktestand samt Verlauf für den Rückgängig-Knopf (lib/useScoresHistory.js).
   const { scores, setScores, undo, canUndo } = useScoresHistory({});
+
+  // Bonus-Animation, einmal je Block-Spalte (siehe lib/bonus.js).
+  useBonusWatch(
+    players.flatMap((name, pIdx) =>
+      EXTREM_BLOCKS.map(([block, label]) => ({
+        key: `${pIdx}:${name}:${block}`,
+        scores: scores[pIdx]?.[block],
+        playerName: name,
+        label,
+      })),
+    ),
+  );
   const [modal, setModal] = useState(null);
   const [restartDialog, setRestartDialog] = useState(false);
   const [saving, setSaving] = useState(false); // sperrt die Speichern-Buttons

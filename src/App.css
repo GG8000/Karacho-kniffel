@@ -804,6 +804,38 @@ input, textarea, [contenteditable] {
   transition: opacity 0.35s ease-out;
 }
 
+/* --- Bonus-Animation (siehe components/BonusAnimation.jsx) --------------- */
+
+@keyframes bonusGlow {
+  0%   { opacity: 0; }
+  35%  { opacity: 1; }
+  100% { opacity: 0.85; }
+}
+
+@keyframes bonusCoin {
+  0%   { transform: translate(0, 0) scale(0.6); opacity: 0; }
+  20%  { opacity: 1; }
+  100% { transform: translate(var(--drift), var(--rise)) scale(1); opacity: 0; }
+}
+
+@keyframes bonusPop {
+  0%   { transform: scale(0.3); opacity: 0; filter: blur(6px); }
+  60%  { transform: scale(1.12); opacity: 1; filter: blur(0); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.bonus-overlay {
+  position: fixed;
+  inset: 0;
+  /* Zwischen Streichung und Kniffel-Feier. */
+  z-index: 19500;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.38s ease-out;
+}
+
 /* Wer Bewegung reduziert haben will, bekommt nur noch das Ein-/Ausblenden.
    Die Rating-Zeile MUSS hier mit stehen: sie blendet mit fill-mode "both" ein,
    bliebe ohne laufende Animation also unsichtbar — anders als bei den beiden
@@ -813,6 +845,8 @@ input, textarea, [contenteditable] {
   .kniffel-overlay *,
   .strike-overlay,
   .strike-overlay *,
+  .bonus-overlay,
+  .bonus-overlay *,
   .rating-delta {
     animation: none !important;
   }

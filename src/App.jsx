@@ -24,6 +24,7 @@ import {
   strikeStep,
 } from "./logic/kniffel";
 import { armStrike } from "./lib/strike";
+import { useBonusWatch } from "./lib/bonus";
 import { cancelCellEvent } from "./lib/pendingCell";
 import { showToast } from "./lib/toast";
 import { openGuide } from "./lib/guide";
@@ -109,6 +110,15 @@ export default function App() {
   // Abgeleitet statt State: sonst müsste mitten im setScores-Updater State
   // gesetzt werden, und genau dafür stand hier früher ein setTimeout.
   const gameComplete = isGameComplete(players, scores);
+
+  // Bonus-Animation, einmal je Spalte (siehe lib/bonus.js).
+  useBonusWatch(
+    players.map((name, pIdx) => ({
+      key: `${pIdx}:${name}`,
+      scores: scores[pIdx],
+      playerName: name,
+    })),
+  );
 
   // Vorschau aufs Rating für den Auswertungs-Screen. Der Hook steht hier oben,
   // weil darunter eine Kette früher Returns beginnt — Hooks müssen in jedem

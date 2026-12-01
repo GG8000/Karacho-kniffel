@@ -9,10 +9,12 @@ import {
   isBoardComplete,
   formatCell,
   withTotals,
+  isStruck,
 } from '../logic/kniffel'
 import { calculateUpperBalance, calculateTotal } from '../logic/calculator'
 import { celebrateKniffel } from '../lib/celebrate'
 import { announceStrike } from '../lib/strike'
+import { EXTREM_BLOCKS, useBonusWatch } from '../lib/bonus'
 import { openGuide } from '../lib/guide'
 import { showToast } from '../lib/toast'
 import { useArmedCell } from '../lib/useArmedCell'
@@ -193,14 +195,18 @@ export default function OnlineGame({ gameId, onExit }) {
   }, [gameId])
 
   // Effekte abspielen und optional an den Broadcast-Channel weiterleiten
-  const triggerEffect = useCallback((effect, isLocal = false) => {
+  // silent: hier nicht abspielen, nur weiterleiten — für Eingaben aus dem
+  // Modal, das Feier und Streichung schon selbst angestoßen hat.
+  const triggerEffect = useCallback((effect, isLocal = false, silent = false) => {
     if (!effect) return
     const key = `${effect.type}:${effect.profileId || ''}:${effect.cIdx}:${effect.value ?? ''}`
     if (seenEffects.current.has(key)) return
     seenEffects.current.add(key)
     setTimeout(() => seenEffects.current.delete(key), 4000)
 
-    if (effect.type === 'kniffel') {
+    if (silent) {
+      // nichts — siehe oben
+    } else if (effect.type === 'kniffel') {
       celebrateKniffel({
         kind: effect.kind || 'upper',
         face: effect.face ?? null,
@@ -309,7 +315,7 @@ export default function OnlineGame({ gameId, onExit }) {
             },
             false,
           )
-        } else if (s.value === 0) {
+        } else if (isStruck(cIdx, s)) {
           triggerEffect(
             {
               type: 'strike',
@@ -327,6 +333,28 @@ export default function OnlineGame({ gameId, onExit }) {
     prevScoresMap.current = next
     scoresSeeded.current = true
   }, [game, scores, meId, players, isExtrem, triggerEffect])
+
+  // Bonus-Animation, einmal je Spalte — auch für Mitspieler, deren Stand per
+  // Sync hereinkommt (siehe lib/bonus.js). Spalten erst ab dem geladenen
+  // Spiel, damit der erste gesehene Stand der echte ist.
+  useBonusWatch(
+    !game
+      ? []
+      : isExtrem
+        ? players.flatMap((p) =>
+            EXTREM_BLOCKS.map(([block, label]) => ({
+              key: `${p.profileId}:${block}`,
+              scores: extremScores[p.profileId]?.[block],
+              playerName: p.name,
+              label,
+            })),
+          )
+        : players.map((p) => ({
+            key: p.profileId,
+            scores: scoresByPlayer[p.profileId],
+            playerName: p.name,
+          })),
+  )
 
   function armedFor(pIdx) {
     if (!armed) return null
@@ -459,6 +487,8 @@ export default function OnlineGame({ gameId, onExit }) {
     const cIdx = modal.cIdx
     setModal(null)
 
+    // Feier bzw. Streichung hat das Modal hier schon abgespielt — nur noch
+    // an die Mitspieler senden, sonst liefe sie doppelt.
     if (isKniffel) {
       triggerEffect(
         {
@@ -470,8 +500,9 @@ export default function OnlineGame({ gameId, onExit }) {
           value: val,
         },
         true,
+        true,
       )
-    } else if (val === 0) {
+    } else if (isStruck(cIdx, { value: val })) {
       triggerEffect(
         {
           type: 'strike',
@@ -481,6 +512,7 @@ export default function OnlineGame({ gameId, onExit }) {
           profileId: meId,
           value: 0,
         },
+        true,
         true,
       )
     }
@@ -604,6 +636,8 @@ export default function OnlineGame({ gameId, onExit }) {
     const catIndex = encodeExtremCat(block, cIdx)
     setModal(null)
 
+    // Feier bzw. Streichung hat das Modal hier schon abgespielt — nur noch
+    // an die Mitspieler senden, sonst liefe sie doppelt.
     if (isKniffel) {
       triggerEffect(
         {
@@ -615,8 +649,9 @@ export default function OnlineGame({ gameId, onExit }) {
           value: val,
         },
         true,
+        true,
       )
-    } else if (val === 0) {
+    } else if (isStruck(cIdx, { value: val })) {
       triggerEffect(
         {
           type: 'strike',
@@ -626,6 +661,7 @@ export default function OnlineGame({ gameId, onExit }) {
           profileId: meId,
           value: 0,
         },
+        true,
         true,
       )
     }

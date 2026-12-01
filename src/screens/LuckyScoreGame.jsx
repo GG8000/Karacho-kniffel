@@ -9,6 +9,7 @@ import { finalizeIdentities } from "../auth/identity";
 import { calculateUpperBalance, calculateTotal } from "../logic/calculator";
 import { CATEGORIES, isStruck, nextCellState } from "../logic/kniffel";
 import { armStrike } from "../lib/strike";
+import { useBonusWatch } from "../lib/bonus";
 import { cancelCellEvent } from "../lib/pendingCell";
 import { showToast } from "../lib/toast";
 import { openGuide } from "../lib/guide";
@@ -40,6 +41,15 @@ export default function LuckyScoreGame({ onExit }) {
   const [predictions, setPredictions] = useState({});
   // Punktestand samt Verlauf für den Rückgängig-Knopf (lib/useScoresHistory.js).
   const { scores, setScores, undo, canUndo } = useScoresHistory({});
+
+  // Bonus-Animation, einmal je Spalte (siehe lib/bonus.js).
+  useBonusWatch(
+    players.map((name, pIdx) => ({
+      key: `${pIdx}:${name}`,
+      scores: scores[pIdx],
+      playerName: name,
+    })),
+  );
   const [modal, setModal] = useState(null);
   const [restartDialog, setRestartDialog] = useState(false);
   // Fehltipp-Schutz für schon gefüllte Zellen (siehe lib/useArmedCell.js).

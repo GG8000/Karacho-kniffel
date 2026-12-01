@@ -71,6 +71,7 @@ export default function LuckyScoreGame({ onExit }) {
   );
   const { rows: ratingRows } = useRatingPreview(resultParticipants, {
     active: phase === "result",
+    mode: "lucky",
   });
 
   // Spieler gehören nicht zum Rückgängig-Verlauf, die Spalte wird aber in alle

@@ -233,6 +233,7 @@ export default function KniffelExtrem({ onExit }) {
   );
   const { rows: ratingRows } = useRatingPreview(resultParticipants, {
     active: showResult,
+    mode: "extrem",
   });
 
   // Leere Blöcke für eine Runde — beim Anlegen eines Spielers und bei der

@@ -7,7 +7,7 @@ import {
 } from '../storage'
 import { useAuth } from '../auth/AuthContext'
 import { useEffect, useMemo, useState } from 'react'
-import { computeStats, keyOf } from '../logic/stats'
+import { computeStats, gamesOfStatMode, keyOf } from '../logic/stats'
 import { computeCategoryStats } from '../logic/categoryStats'
 import { computeOrderStats } from '../logic/orderStats'
 import { computeKniffelFaces } from '../logic/kniffelFaces'
@@ -39,6 +39,8 @@ const MEDALS = ['🥇', '🥈', '🥉']
 // Wer "ich" bin, wenn kein Konto dahintersteht (Gast, oder noch kein Spiel mit
 // dem Konto verknüpft). Siehe die Bilanz über der Rangliste.
 const ME_KEY = 'kniffel-me-key-v1'
+// Zuletzt gewählte Wertung (Kniffel / Extrem), siehe statModeOf in logic/stats.js.
+const STAT_MODE_KEY = 'kniffel-stat-mode-v1'
 
 export default function Statistics({ onBack }) {
   const { isLoggedIn, profile } = useAuth()
@@ -54,6 +56,15 @@ export default function Statistics({ onBack }) {
   )
   // leaderboard | players | month | cities
   const [tab, setTab] = useState('leaderboard')
+  // Kniffel Extrem hat eine eigene Wertung (600+ Punkte) — Rangliste, Spieler
+  // und Detail zeigen immer nur eine davon.
+  const [statMode, setStatMode] = useState(() => {
+    try {
+      return localStorage.getItem(STAT_MODE_KEY) === 'extrem' ? 'extrem' : 'normal'
+    } catch {
+      return 'normal'
+    }
+  })
   const [clearDialog, setClearDialog] = useState(false)
   const [cities, setCities] = useState(null)
   // Spieler verwalten: zusammenlegen / ausblenden
@@ -108,9 +119,20 @@ export default function Statistics({ onBack }) {
 
   // Alle Auswertungen hängen an derselben, bereits gefilterten Liste — so wirken
   // die Regeln überall gleich, ohne dass ein Aggregator davon wissen muss.
-  const games = useMemo(
+  const allGames = useMemo(
     () => applyStatRules(history ?? [], rules),
     [history, rules],
+  )
+  // Rangliste, Spieler und Detail rechnen nur mit der gewählten Wertung. Der
+  // Monatsrückblick bekommt alle Spiele — er schlüsselt die Modi selbst auf
+  // und wertet Punkte ohnehin nur aus Normal-Spielen.
+  const games = useMemo(
+    () => gamesOfStatMode(allGames, statMode),
+    [allGames, statMode],
+  )
+  const hasExtrem = useMemo(
+    () => gamesOfStatMode(allGames, 'extrem').length > 0,
+    [allGames],
   )
   const stats = useMemo(() => computeStats(games), [games])
   const catStats = useMemo(() => computeCategoryStats(games), [games])
@@ -177,6 +199,23 @@ export default function Statistics({ onBack }) {
     (meKey && stats[meKey]) ||
     [...players].sort((a, b) => b.gamesPlayed - a.gamesPlayed)[0] ||
     null
+
+  function pickStatMode(mode) {
+    setStatMode(mode)
+    setSelected(null)
+    try {
+      localStorage.setItem(STAT_MODE_KEY, mode)
+    } catch {
+      // Privater Modus — dann gilt die Auswahl nur für diese Sitzung.
+    }
+  }
+
+  // Der Umschalter erscheint nur, wo er etwas ändert, und erst, wenn es
+  // überhaupt Extrem-Spiele gibt (oder Extrem gerade gewählt ist).
+  const showModeSwitch =
+    !selectedPlayer &&
+    (tab === 'leaderboard' || tab === 'players') &&
+    (hasExtrem || statMode === 'extrem')
 
   function pickMe(key) {
     setMeKey(key)
@@ -323,6 +362,47 @@ export default function Statistics({ onBack }) {
           gap: 12,
         }}
       >
+        {showModeSwitch && (
+          <div
+            role="tablist"
+            aria-label="Wertung"
+            style={{
+              display: 'flex',
+              gap: 4,
+              padding: 4,
+              borderRadius: 'var(--radius-sm)',
+              background: 'var(--surface)',
+              flexShrink: 0,
+            }}
+          >
+            {[
+              ['normal', '🎲 Kniffel'],
+              ['extrem', '🔥 Kniffel Extrem'],
+            ].map(([id, label]) => (
+              <button
+                key={id}
+                role="tab"
+                aria-selected={statMode === id}
+                onClick={() => pickStatMode(id)}
+                style={{
+                  flex: 1,
+                  minHeight: 36,
+                  border: 'none',
+                  borderRadius: 'var(--radius-sm)',
+                  cursor: 'pointer',
+                  fontSize: 12,
+                  fontWeight: 'bold',
+                  background:
+                    statMode === id ? 'rgba(var(--primary-rgb),0.45)' : 'transparent',
+                  color: statMode === id ? 'white' : 'var(--text-dim)',
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+
         {players.length === 0 && tab !== 'month' && tab !== 'cities' && (
           <div
             style={{
@@ -332,7 +412,8 @@ export default function Statistics({ onBack }) {
               padding: '32px 0',
             }}
           >
-            📊 Noch keine Spiele gespeichert.
+            📊 Noch keine {statMode === 'extrem' ? 'Extrem-' : ''}Spiele
+            gespeichert.
           </div>
         )}
 
@@ -346,10 +427,15 @@ export default function Statistics({ onBack }) {
                 alignItems: 'center',
               }}
             >
-              <div
-                style={{ color: 'var(--lilac)', fontWeight: 'bold', fontSize: 22 }}
-              >
-                {selectedPlayer.name}
+              <div>
+                <div
+                  style={{ color: 'var(--lilac)', fontWeight: 'bold', fontSize: 22 }}
+                >
+                  {selectedPlayer.name}
+                </div>
+                <div style={{ color: 'var(--text-faint)', fontSize: 11, letterSpacing: 1 }}>
+                  {statMode === 'extrem' ? '🔥 KNIFFEL EXTREM' : '🎲 KNIFFEL'}
+                </div>
               </div>
               <div style={{ textAlign: 'right' }}>
                 <div
@@ -420,7 +506,7 @@ export default function Statistics({ onBack }) {
             )}
           </>
         ) : tab === 'month' ? (
-          <MonthlyRecapView games={games} />
+          <MonthlyRecapView games={allGames} />
         ) : tab === 'cities' ? (
           // ---- Städte ----
           <>

@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { getHistory } from '../storage'
 import { loadStatRules } from './statRules'
 import { applyStatRules, resolveKey } from '../logic/applyStatRules'
-import { keyOf } from '../logic/stats'
+import { gamesOfStatMode, keyOf, statModeOf } from '../logic/stats'
 import { ratingPreview, withoutMatchingGame } from '../logic/ratingPreview'
 
 // Markiert das angehängte Spiel, damit es nach applyStatRules wiederzufinden ist.
@@ -21,6 +21,9 @@ const EMPTY = { rows: [], loading: false }
 
 // participants: Teilnehmer im Historien-Format (storage.js toParticipants()).
 // active: erst auf dem Auswertungs-Screen wird überhaupt geladen.
+// mode: Spielmodus des Spiels ('normal' | 'extrem' | 'lucky'). Das Rating
+//   läuft je Wertung getrennt (siehe statModeOf in logic/stats.js) — die
+//   Vorschau rechnet deshalb nur mit Spielen derselben Wertung.
 // alreadySaved: das Spiel steht schon in der Historie (Online-Modus, siehe
 //   withoutMatchingGame) und muss für den Vorher-Stand herausgerechnet werden.
 //
@@ -29,7 +32,11 @@ const EMPTY = { rows: [], loading: false }
 //    wer durch die Statistik-Regeln verschwindet, steht als null darin. Solange
 //    geladen wird, bei einem Solospiel und wenn etwas schiefgeht, ist rows leer
 //    — der Auswertungs-Screen darf daran nie hängen.
-export function useRatingPreview(participants, { active, alreadySaved } = {}) {
+export function useRatingPreview(
+  participants,
+  { active, alreadySaved, mode = 'normal' } = {},
+) {
+  const statMode = statModeOf(mode)
   const [state, setState] = useState(EMPTY)
 
   // participants ist bei jedem Render ein neues Array — der Effect hängt
@@ -50,13 +57,14 @@ export function useRatingPreview(participants, { active, alreadySaved } = {}) {
     Promise.all([getHistory(), loadStatRules()])
       .then(([history, rules]) => {
         if (cancelled) return
+        const sameMode = gamesOfStatMode(history, statMode)
         const base = alreadySaved
-          ? withoutMatchingGame(history, participants)
-          : history
+          ? withoutMatchingGame(sameMode, participants)
+          : sameMode
         const games = applyStatRules(
           [
             ...base,
-            { id: PREVIEW_ID, playedAt: new Date().toISOString(), participants },
+            { id: PREVIEW_ID, mode, playedAt: new Date().toISOString(), participants },
           ],
           rules,
         )
@@ -92,7 +100,7 @@ export function useRatingPreview(participants, { active, alreadySaved } = {}) {
     }
     // participants steht bewusst NICHT in den Abhängigkeiten — dafür ist die
     // daraus gebildete signature da, sonst liefe der Effect bei jedem Render.
-  }, [active, alreadySaved, signature])
+  }, [active, alreadySaved, signature, statMode])
 
   return state
 }

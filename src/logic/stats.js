@@ -11,6 +11,20 @@ export function keyOf(p) {
   return p.profileId ? `p:${p.profileId}` : `g:${(p.name ?? '').toLowerCase()}`
 }
 
+// Kniffel Extrem spielt auf drei Blöcken und landet bei 600+ Punkten — mit
+// normalen Ergebnissen vermischt verzerrt das Ø, Bestleistung, Verlauf und
+// Rating. Die Statistik führt deshalb zwei getrennte Wertungen: "extrem" und
+// "normal" (Normal + Lucky, beide auf einem normalen Block).
+export const STAT_MODES = ['normal', 'extrem']
+
+export function statModeOf(mode) {
+  return mode === 'extrem' ? 'extrem' : 'normal'
+}
+
+export function gamesOfStatMode(games, statMode) {
+  return (games ?? []).filter((g) => statModeOf(g.mode) === statMode)
+}
+
 export function computeStats(games) {
   const stats = {}
   const rating = {}

@@ -120,6 +120,7 @@ export default function App() {
   );
   const { rows: ratingRows } = useRatingPreview(resultParticipants, {
     active: showResult,
+    mode: "normal",
   });
 
   // armed ist "<pIdx>:<cIdx>" — die Spalte will nur ihren eigenen Index.

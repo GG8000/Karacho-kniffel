@@ -753,6 +753,7 @@ export default function OnlineGame({ gameId, onExit }) {
   const { rows: ratingRows } = useRatingPreview(resultParticipants, {
     active: game?.status === 'done',
     alreadySaved: true,
+    mode: isExtrem ? 'extrem' : 'normal',
   })
 
   // Zeilen, in denen der Spieler am Zug als Nächstes einträgt (↓ und ↑)
